@@ -16,7 +16,7 @@
     "impit": "^0.14.0",
     "libphonenumber-js": "^1.12.41",
     "playwright-extra": "^4.3.6",
-    "puppeteer-core": "^24.6.0",
+    "puppeteer-core": "^26.3.0",
     "puppeteer-extra": "^3.3.6",
     "puppeteer-extra-plugin-stealth": "^2.11.2",
     "robots-parser": "^3.0.1",
