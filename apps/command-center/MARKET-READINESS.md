@@ -50,12 +50,26 @@ finished before a paid launch.
 
 ---
 
+## 1b. Missed-call text-back fixes (December 18, 2026)
+
+| Fix | Detail |
+| --- | --- |
+| Texts never sent | The webhook only fired on `hangup_cause === 'NO_ANSWER'`. Telnyx sends lower-case causes (`no_answer`, `timeout`, `user_busy`, `call_rejected`, `originator_cancel`), so no missed call ever produced a text. Logic now lives in `lib/missed-call.ts` with unit tests (`npm test`). |
+| Double texts on retries | Telnyx retries non-2xx webhooks. Each missed call is recorded first, keyed by the Telnyx event id (`20261218_missed_call_dedupe.sql`), so a retry cannot send a second text. Outcomes a retry cannot change now answer 200. |
+| Repeat callers | A caller already texted in the last 12 hours is logged but not texted again. |
+| Suspended accounts | Missed calls for a suspended account are logged with no text sent. |
+| Default text | The fallback message now carries opt-out language. Telnyx keeps the STOP list per messaging profile. |
+| Next.js | 16.4.2 → 16.5.3: 16.4.2 is inside the advisory range for 16.0.0–16.4.4 and its build stops with `SecurityFatalError`. |
+
+Still unverified until a real call: that the Telnyx number forwards to the owner's phone and that a missed forwarded call reaches this webhook as one of the causes above.
+
 ## 2. Launch blockers that require credentials or a human
 
 These cannot be completed from code alone. Each one is a **blocker** for charging money.
 
 1. **Run the migrations.** Apply every file in `supabase/migrations` in filename order,
-   including `20261019_add_trial_signup_and_billing.sql`. The billing webhook and trial
+   including `20261019_add_trial_signup_and_billing.sql` and
+   `20261218_missed_call_dedupe.sql`. The billing webhook and trial
    signup need its columns and the `billing_events` table.
 2. **Verify tenant isolation.** Create two test businesses and confirm neither can read
    or update the other's leads, jobs, templates, or billing data. Check RLS from a

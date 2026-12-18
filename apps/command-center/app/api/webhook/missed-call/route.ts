@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
-import { createPublicKey, verify } from 'node:crypto'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import {
+  DEFAULT_MISSED_CALL_SMS,
+  REPEAT_TEXT_WINDOW_HOURS,
+  parseHangupEvent,
+  verifyTelnyxSignature,
+} from '@/lib/missed-call'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -16,49 +21,39 @@ function getSupabase() {
   })
 }
 
-function verifyTelnyxWebhook(rawBody: string, req: NextRequest) {
-  const signature = req.headers.get('telnyx-signature-ed25519')
-  const timestamp = req.headers.get('telnyx-timestamp')
-  const configuredKey = process.env.TELNYX_PUBLIC_KEY?.trim()
-  if (!signature || !timestamp || !configuredKey) return false
-
-  const sentAt = Number(timestamp)
-  if (!Number.isFinite(sentAt) || Math.abs(Date.now() / 1000 - sentAt) > 300) return false
-
-  try {
-    const publicKey = configuredKey.includes('BEGIN PUBLIC KEY')
-      ? createPublicKey(configuredKey)
-      : createPublicKey({
-          key: Buffer.concat([
-            Buffer.from('302a300506032b6570032100', 'hex'),
-            Buffer.from(configuredKey, 'base64'),
-          ]),
-          format: 'der',
-          type: 'spki',
-        })
-    return verify(
-      null,
-      Buffer.from(`${timestamp}|${rawBody}`),
-      publicKey,
-      Buffer.from(signature, 'base64'),
-    )
-  } catch {
-    return false
-  }
+// Telnyx retries any webhook that does not get a 2xx. Every outcome that a
+// retry cannot change (unknown number, answered call, duplicate) answers 200,
+// so the caller is never texted twice for one missed call.
+function ok(detail: string) {
+  return NextResponse.json({ ok: true, detail })
 }
 
-function parsePayload(body: unknown) {
-  if (!body || typeof body !== 'object' || !('data' in body)) return null
-  const data = (body as { data?: unknown }).data
-  if (!data || typeof data !== 'object') return null
-  const event = data as { event_type?: unknown; payload?: unknown }
-  if (event.event_type !== 'call.hangup' || !event.payload || typeof event.payload !== 'object') return null
-  const payload = event.payload as { from?: unknown; to?: unknown; hangup_cause?: unknown }
-  return {
-    from: typeof payload.from === 'string' ? payload.from : null,
-    to: typeof payload.to === 'string' ? payload.to : null,
-    isMissed: payload.hangup_cause === 'NO_ANSWER',
+type LeadInsert = {
+  client_id: string
+  customer_phone: string
+  call_status: string
+  sms_sent_status: string
+  status: string
+  timestamp: string
+  telnyx_event_id?: string
+}
+
+// Records the missed call before any text is sent. The unique index on
+// telnyx_event_id makes a retried webhook land here as a duplicate instead of
+// sending a second text. If the 20261218 migration has not been applied yet,
+// the column is missing and the lead is still recorded, without the guard.
+async function recordLead(supabase: SupabaseClient, row: LeadInsert) {
+  const first = await supabase.from('lead_logs').insert(row).select('id').single()
+  if (!first.error) return { id: first.data.id as string, duplicate: false }
+  if (first.error.code === '23505') return { id: null, duplicate: true }
+  if (first.error.code === '42703' || first.error.code === 'PGRST204') {
+    const { telnyx_event_id: _unused, ...withoutEventId } = row
+    void _unused
+    const retry = await supabase.from('lead_logs').insert(withoutEventId).select('id').single()
+    if (!retry.error) return { id: retry.data.id as string, duplicate: false }
+    throw new Error(retry.error.message)
   }
+  throw new Error(first.error.message)
 }
 
 export async function POST(req: NextRequest) {
@@ -70,7 +65,13 @@ export async function POST(req: NextRequest) {
   if (!rawBody || rawBody.length > 100_000) {
     return NextResponse.json({ error: 'Invalid webhook payload.' }, { status: 400 })
   }
-  if (!verifyTelnyxWebhook(rawBody, req)) {
+  const signed = verifyTelnyxSignature(
+    rawBody,
+    req.headers.get('telnyx-signature-ed25519'),
+    req.headers.get('telnyx-timestamp'),
+    process.env.TELNYX_PUBLIC_KEY,
+  )
+  if (!signed) {
     return NextResponse.json({ error: 'Invalid webhook signature.' }, { status: 401 })
   }
 
@@ -80,83 +81,100 @@ export async function POST(req: NextRequest) {
   }
 
   let raw: unknown
-  const contentType = req.headers.get('content-type') ?? ''
-  if (!contentType.includes('application/json')) return NextResponse.json({ error: 'Invalid content type.' }, { status: 415 })
-  try { raw = JSON.parse(rawBody) } catch { return NextResponse.json({ error: 'Invalid JSON.' }, { status: 400 }) }
-
-  const payload = parsePayload(raw)
-  if (!payload) return NextResponse.json({ error: 'Unsupported webhook event.' }, { status: 400 })
-  const { from: customerNumber, to: trackingNumber, isMissed } = payload
-
-  if (!isMissed || !customerNumber || !trackingNumber) {
-    return new NextResponse('OK', { status: 200 })
+  try {
+    raw = JSON.parse(rawBody)
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON.' }, { status: 400 })
   }
+
+  // Telnyx sends every call event to the same URL. Only hangups matter here.
+  const event = parseHangupEvent(raw)
+  if (!event) return ok('ignored-event')
+  if (!event.isMissed || !event.from || !event.to) return ok('not-missed')
 
   try {
     const { data: config, error: configError } = await supabase
       .from('telephony_config')
       .select('client_id')
-      .eq('provisioned_phone_number', trackingNumber)
-      .single()
+      .eq('provisioned_phone_number', event.to)
+      .maybeSingle()
 
-    if (configError || !config) {
-      console.error('Telephony config lookup failed:', configError?.message)
-      return NextResponse.json({ error: 'Client routing mapping not found.' }, { status: 404 })
+    if (configError) throw new Error(configError.message)
+    if (!config) {
+      console.error('Missed call to an unassigned tracking number:', event.to)
+      return ok('unassigned-number')
+    }
+    const clientId = config.client_id as string
+
+    const { data: client } = await supabase
+      .from('clients')
+      .select('status')
+      .eq('id', clientId)
+      .maybeSingle()
+
+    const lead = await recordLead(supabase, {
+      client_id: clientId,
+      customer_phone: event.from,
+      call_status: event.hangupCause ?? 'no-answer',
+      sms_sent_status: 'pending',
+      status: 'new',
+      timestamp: new Date().toISOString(),
+      ...(event.eventId ? { telnyx_event_id: event.eventId } : {}),
+    })
+    if (lead.duplicate || !lead.id) return ok('duplicate')
+
+    const setSmsStatus = (sms_sent_status: string) =>
+      supabase.from('lead_logs').update({ sms_sent_status }).eq('id', lead.id)
+
+    if (client?.status === 'suspended') {
+      await setSmsStatus('skipped_suspended')
+      return ok('account-suspended')
     }
 
-    const clientId = config.client_id
+    const since = new Date(Date.now() - REPEAT_TEXT_WINDOW_HOURS * 3600_000).toISOString()
+    const { count: recentTexts } = await supabase
+      .from('lead_logs')
+      .select('id', { count: 'exact', head: true })
+      .eq('client_id', clientId)
+      .eq('customer_phone', event.from)
+      .eq('sms_sent_status', 'sent')
+      .gte('timestamp', since)
+    if ((recentTexts ?? 0) > 0) {
+      await setSmsStatus('skipped_recent')
+      return ok('recently-texted')
+    }
+
+    const telnyxKey = process.env.TELNYX_API_KEY ? cleanHeaderValue(process.env.TELNYX_API_KEY) : ''
+    if (!telnyxKey) {
+      await setSmsStatus('not_configured')
+      return ok('sms-not-configured')
+    }
 
     const { data: template } = await supabase
       .from('text_templates')
       .select('sms_body')
       .eq('client_id', clientId)
       .eq('trigger_event', 'no-answer')
-      .single()
+      .limit(1)
+      .maybeSingle()
+    const smsContent = template?.sms_body || DEFAULT_MISSED_CALL_SMS
 
-    const smsContent = !template
-      ? "Hey! Sorry we missed your call. We'll get back to you shortly."
-      : template.sms_body
-
-    // Send SMS via Telnyx API (if configured)
-    const telnyxKey = process.env.TELNYX_API_KEY ? cleanHeaderValue(process.env.TELNYX_API_KEY) : ''
-    if (telnyxKey) {
-      const smsRes = await fetch('https://api.telnyx.com/v2/messages', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${telnyxKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: trackingNumber,
-          to: customerNumber,
-          text: smsContent,
-        }),
-      })
-      const smsResult = await smsRes.json()
-      await supabase.from('lead_logs').insert({
-        client_id: clientId,
-        customer_phone: customerNumber,
-        call_status: 'no-answer',
-        sms_sent_status: smsRes.ok ? 'sent' : 'failed',
-        status: 'new',
-        timestamp: new Date().toISOString(),
-      })
-      if (!smsRes.ok) {
-        console.error('Telnyx SMS failed:', JSON.stringify(smsResult))
-      }
-    } else {
-      // No Telnyx key — log the lead but don't send SMS
-      await supabase.from('lead_logs').insert({
-        client_id: clientId,
-        customer_phone: customerNumber,
-        call_status: 'no-answer',
-        sms_sent_status: 'not_configured',
-        status: 'new',
-        timestamp: new Date().toISOString(),
-      })
+    // Telnyx keeps the STOP list per messaging profile and refuses to send to
+    // a number that opted out, so an opted-out caller shows up as 'failed'.
+    const smsRes = await fetch('https://api.telnyx.com/v2/messages', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${telnyxKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from: event.to, to: event.from, text: smsContent }),
+    })
+    if (!smsRes.ok) {
+      const detail = await smsRes.text().catch(() => '')
+      console.error('Telnyx SMS failed:', smsRes.status, detail.slice(0, 500))
     }
-
-    return NextResponse.json({ ok: true })
+    await setSmsStatus(smsRes.ok ? 'sent' : 'failed')
+    return NextResponse.json({ ok: true, detail: smsRes.ok ? 'texted' : 'sms-failed' })
   } catch (err) {
     console.error('Webhook handler error:', err)
     return NextResponse.json({ error: 'Internal error.' }, { status: 500 })
