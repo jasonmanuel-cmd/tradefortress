@@ -1,34 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { cleanMultiline } from '@/lib/validation'
+import { getAuthUser } from '@/lib/session'
+import { requireDb } from '@/lib/db-admin'
 
-async function getClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  const cookieStore = await cookies()
-  return createServerClient(url, anonKey, {
-    cookies: {
-      getAll() { return cookieStore.getAll() },
-        setAll(cookiesToSet, _headers) {
-          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
-        },
-    },
-  })
-}
 
-function getAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
-  return createServerClient(url, key, {
-    auth: { autoRefreshToken: false, persistSession: false },
-    cookies: { getAll() { return [] }, setAll(_cookies, _headers) {} },
-  })
-}
 
 export async function GET() {
-  const supabase = await getClient()
-  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  const { data: { user }, error: authError } = await getAuthUser()
   if (authError || !user) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
   }
@@ -56,8 +35,7 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
-  const supabase = await getClient()
-  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  const { data: { user }, error: authError } = await getAuthUser()
   if (authError || !user) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 })
   }
@@ -119,4 +97,8 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: 'Could not save the template. Please try again.' }, { status: 500 })
   }
   return NextResponse.json({ ok: true })
+}
+
+function getAdmin() {
+  return requireDb()
 }

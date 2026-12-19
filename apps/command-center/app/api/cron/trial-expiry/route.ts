@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdmin } from '@/lib/supabase-admin'
+import { getAdmin } from '@/lib/db-admin'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'

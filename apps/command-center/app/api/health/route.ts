@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getAdmin } from '@/lib/supabase-admin'
+import { getAdmin } from '@/lib/db-admin'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -27,14 +27,12 @@ export async function GET() {
   }
 
   const integrations = {
-    auth: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+    auth: Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET),
     database,
     messaging: Boolean(process.env.TELNYX_API_KEY && process.env.TELNYX_PUBLIC_KEY),
     email: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
     billing: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET),
-    self_serve_signup: Boolean(
-      process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY,
-    ),
+    self_serve_signup: Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET),
   }
 
   const healthy = database === 'ok' && integrations.auth

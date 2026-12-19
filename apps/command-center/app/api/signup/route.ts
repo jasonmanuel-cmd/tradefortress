@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+import { headers } from 'next/headers'
 import { enforceRateLimit, jsonError } from '@/lib/api'
 import { sendEmail, escapeHtml } from '@/lib/email'
 import { PLAN_MAP, PLAN_KEYS, TRIAL_DAYS, type PlanKey } from '@/lib/plans'
 import { clientIp } from '@/lib/rate-limit'
-import { getAdmin } from '@/lib/supabase-admin'
+import { getAdmin } from '@/lib/db-admin'
+import { authConfigured, createPasswordUser, deleteAuthUser, signInWithPassword } from '@/lib/auth'
 import { TRADE_CATEGORIES } from '@/lib/trades'
 import {
   cleanText,
@@ -70,10 +70,8 @@ export async function POST(request: NextRequest) {
   const phone = normalizeUsPhone(body.phone)
 
   const admin = getAdmin()
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-  if (!admin || !url || !anonKey) {
+  if (!admin || !authConfigured()) {
     return jsonError(
       'Self-serve signup is not enabled on this deployment yet. Email support@coaibakersfield.com to get started.',
       503,
@@ -92,20 +90,18 @@ export async function POST(request: NextRequest) {
 
   const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 86400000).toISOString()
 
-  const { data: created, error: authError } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: { business_name: businessName, owner_name: ownerName || null },
-  })
-
-  if (authError || !created.user) {
-    const message = authError?.message ?? 'Could not create the account.'
-    const duplicate = /already|registered|exists/i.test(message)
-    return jsonError(duplicate ? 'An account already exists for that email.' : message, duplicate ? 409 : 400)
+  let userId: string
+  try {
+    const created = await createPasswordUser({ email, password, name: ownerName || businessName })
+    userId = created.id
+  } catch (err) {
+    const duplicate = (err as { code?: string }).code === 'USER_EXISTS'
+    if (!duplicate) console.error('Trial login creation failed:', err)
+    return jsonError(
+      duplicate ? 'An account already exists for that email.' : 'Could not create the account.',
+      duplicate ? 409 : 400,
+    )
   }
-
-  const userId = created.user.id
 
   const fullRecord = {
     id: userId,
@@ -131,7 +127,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (insertError) {
-    await admin.auth.admin.deleteUser(userId)
+    await deleteAuthUser(userId)
     console.error('Trial signup failed:', insertError.message)
     return jsonError('We could not create your account. Please try again or email support.', 500)
   }
@@ -177,15 +173,8 @@ export async function POST(request: NextRequest) {
 
   // Sign the new owner in so the trial starts with one click.
   try {
-    const store = await cookies()
-    const supabase = createServerClient(url, anonKey, {
-      cookies: {
-        getAll: () => store.getAll(),
-        setAll: (items) => items.forEach(({ name, value, options }) => store.set(name, value, options)),
-      },
-    })
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) {
+    const signedIn = await signInWithPassword(email, password, await headers())
+    if (!signedIn) {
       return NextResponse.json({ ok: true, redirect: '/signon?created=1' })
     }
   } catch {

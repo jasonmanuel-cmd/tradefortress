@@ -1,11 +1,11 @@
 import crypto from 'crypto'
-import { createClient } from '@supabase/supabase-js'
+import { requireDb } from './db-admin'
 
 /**
  * Generate and store a unique sync token for a customer upgrading to OPERATOR tier or above.
  * Called after successful payment/subscription activation.
  *
- * @param userId - The authenticated user's ID (from Supabase auth)
+ * @param userId - The authenticated user's ID (the signed-in owner's id)
  * @param tier - Subscription tier ('operator', 'voice', 'team', 'master')
  * @param deviceId - Optional device ID for device-specific tokens
  * @returns The generated sync token
@@ -18,28 +18,19 @@ export async function generateSyncTokenForCustomer(
   // Generate cryptographically secure token
   const syncToken = crypto.randomBytes(32).toString('hex')
 
-  // Initialize Supabase service role client
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
-    }
-  )
+  // Server-side database access
+  const db = requireDb()
 
   // First, deactivate any existing active tokens for this user
   // (enforces single active token per user)
-  await supabase
+  await db
     .from('customer_sync_tokens')
     .update({ is_active: false })
     .eq('user_id', userId)
     .eq('is_active', true)
 
   // Insert new active token
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('customer_sync_tokens')
     .insert({
       user_id: userId,
@@ -98,18 +89,9 @@ export function shouldGenerateSyncToken(tier: string): boolean {
  * @param userId - The user's ID
  */
 export async function revokeSyncTokenForCustomer(userId: string): Promise<void> {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
-    }
-  )
+  const db = requireDb()
 
-  const { error } = await supabase
+  const { error } = await db
     .from('customer_sync_tokens')
     .update({ is_active: false })
     .eq('user_id', userId)
@@ -129,18 +111,9 @@ export async function revokeSyncTokenForCustomer(userId: string): Promise<void> 
  * @returns The sync token or null if not found
  */
 export async function getSyncTokenForCustomer(userId: string): Promise<string | null> {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
-    }
-  )
+  const db = requireDb()
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('customer_sync_tokens')
     .select('sync_token')
     .eq('user_id', userId)

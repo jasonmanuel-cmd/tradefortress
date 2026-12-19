@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getAdmin, isAdminSession } from '@/lib/supabase-admin'
+import { getAdmin, isAdminSession } from '@/lib/db-admin'
 
 type Status = 'healthy' | 'degraded' | 'action_required'
 

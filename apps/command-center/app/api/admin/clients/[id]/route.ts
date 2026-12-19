@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdmin, isAdminSession } from '@/lib/supabase-admin'
+import { getAdmin, isAdminSession } from '@/lib/db-admin'
+import { deleteAuthUser } from '@/lib/auth'
 
 function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -11,19 +12,23 @@ export async function DELETE(
 ) {
   if (!await isAdminSession()) return unauthorized()
 
-  const supabase = getAdmin()
-  if (!supabase) {
+  const db = getAdmin()
+  if (!db) {
     return NextResponse.json({ error: 'Not configured' }, { status: 500 })
   }
 
   const { id } = await params
 
-  // Delete auth user first
-  const { error: authError } = await supabase.auth.admin.deleteUser(id)
-  if (authError) {
-    return NextResponse.json({ error: authError.message }, { status: 500 })
+  // Deleting the business removes its leads, numbers, templates and jobs
+  // through foreign keys; then the owner's login and sessions go too.
+  const { error } = await db.from('clients').delete().eq('id', id)
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 })
   }
-
-  // Cascade will handle client record + related data
+  try {
+    await deleteAuthUser(id)
+  } catch (err) {
+    console.error('Login removal failed after client delete:', err)
+  }
   return NextResponse.json({ ok: true })
 }

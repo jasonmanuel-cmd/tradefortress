@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase'
+import { requestPasswordReset, resetPassword } from '@/lib/auth-browser'
 
 const COLORS = {
   bg: '#050814', cyan: '#00E5FF', gold: '#FFD700',
@@ -12,7 +12,6 @@ const COLORS = {
 
 export default function ResetPasswordPage() {
   const router = useRouter()
-  const supabase = createClient()
 
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
@@ -23,14 +22,15 @@ export default function ResetPasswordPage() {
   const [newPassword, setNewPassword] = useState('')
   const [updating, setUpdating] = useState(false)
   const [updated, setUpdated] = useState(false)
-  const [hash, setHash] = useState('')
+  const [token, setToken] = useState('')
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const h = window.location.hash
-      if (h && (h.includes('type=recovery') || h.includes('access_token'))) {
-        setHash(h)
-      }
+      // The emailed link lands here as /reset-password?token=... (or ?error=...).
+      const params = new URLSearchParams(window.location.search)
+      const t = params.get('token')
+      if (t) setToken(t)
+      else if (params.get('error')) setError('That reset link has expired or was already used. Ask for a new one below.')
     }
   }, [])
 
@@ -38,21 +38,19 @@ export default function ResetPasswordPage() {
     if (!email.trim()) return
     setLoading(true)
     setError('')
-    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/reset-password`,
-    })
-    if (err) setError(err.message)
+    const { error: err } = await requestPasswordReset(email.trim())
+    if (err) setError(err)
     else setSent(true)
     setLoading(false)
   }
 
   const handleUpdatePassword = async () => {
-    if (!newPassword || newPassword.length < 6) { setError('Password must be at least 6 characters'); return }
+    if (!newPassword || newPassword.length < 8) { setError('Password must be at least 8 characters'); return }
     setUpdating(true)
     setError('')
-    const { error: err } = await supabase.auth.updateUser({ password: newPassword })
-    if (err) setError(err.message)
-    else { setUpdated(true); setTimeout(() => router.push('/crm'), 2500) }
+    const { error: err } = await resetPassword(token, newPassword)
+    if (err) setError(err)
+    else { setUpdated(true); setTimeout(() => router.push('/signon'), 2500) }
     setUpdating(false)
   }
 
@@ -66,17 +64,17 @@ export default function ResetPasswordPage() {
     fontSize: '15px', outline: 'none', width: '100%', boxSizing: 'border-box',
   }
 
-  if (hash) {
+  if (token) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: COLORS.bg }}>
         <div style={panelStyle}>
           <h1 style={{ margin: '0 0 8px', fontSize: '22px', fontWeight: 700, color: COLORS.cyan }}>Set New Password</h1>
           <p style={{ margin: '0 0 20px', fontSize: '13px', color: COLORS.muted }}>Choose a new password for your account.</p>
           {updated ? (
-            <p style={{ color: COLORS.green, fontSize: '14px' }}>Password updated! Redirecting…</p>
+            <p style={{ color: COLORS.green, fontSize: '14px' }}>Password updated! Taking you to sign in…</p>
           ) : (
             <>
-              <input type="password" placeholder="New password (min 6 chars)" value={newPassword}
+              <input type="password" placeholder="New password (min 8 chars)" value={newPassword}
                 onChange={e => setNewPassword(e.target.value)} style={inputStyle} />
               {error && <p style={{ margin: '8px 0 0', fontSize: '13px', color: '#FF6B6B' }}>{error}</p>}
               <button onClick={handleUpdatePassword} disabled={updating}

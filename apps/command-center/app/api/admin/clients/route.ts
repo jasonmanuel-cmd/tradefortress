@@ -1,6 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
-import { isAdminSession } from '@/lib/supabase-admin'
+import { getAdmin, isAdminSession } from '@/lib/db-admin'
+import { createPasswordUser, deleteAuthUser } from '@/lib/auth'
 import { PLAN_KEYS, PLAN_MAP, normalizePlanKey } from '@/lib/plans'
 import { cleanText, isEmail, isStrongEnoughPassword, oneOf } from '@/lib/validation'
 
@@ -12,27 +12,22 @@ function unauthorized() {
 }
 
 function getAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !key) return null
-  return createClient(url, key, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  })
+  return getAdmin()
 }
 
 // GET /api/admin/clients — list all clients with lead counts & phone
 export async function GET() {
   if (!await isAdminSession()) return unauthorized()
 
-  const supabase = getAdminClient()
-  if (!supabase) {
+  const db = getAdminClient()
+  if (!db) {
     return NextResponse.json({ error: 'Not configured' }, { status: 500 })
   }
 
   const [clientsRes, leadsRes, configRes] = await Promise.all([
-    supabase.from('clients').select('*').order('created_at', { ascending: false }),
-    supabase.from('lead_logs').select('client_id, id'),
-    supabase.from('telephony_config').select('*').eq('is_active', true),
+    db.from('clients').select('*').order('created_at', { ascending: false }),
+    db.from('lead_logs').select('client_id, id'),
+    db.from('telephony_config').select('*').eq('is_active', true),
   ])
 
   if (clientsRes.error) {
@@ -64,8 +59,8 @@ export async function GET() {
 export async function PATCH(req: NextRequest) {
   if (!await isAdminSession()) return unauthorized()
 
-  const supabase = getAdminClient()
-  if (!supabase) {
+  const db = getAdminClient()
+  if (!db) {
     return NextResponse.json({ error: 'Not configured' }, { status: 500 })
   }
 
@@ -112,7 +107,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'No fields to update' }, { status: 400 })
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('clients')
     .update(updates)
     .eq('id', id)
@@ -131,8 +126,8 @@ export async function PATCH(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (!await isAdminSession()) return unauthorized()
 
-  const supabase = getAdminClient()
-  if (!supabase) {
+  const db = getAdminClient()
+  if (!db) {
     return NextResponse.json({ error: 'Not configured' }, { status: 500 })
   }
 
@@ -163,22 +158,22 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  // 1. Create Supabase Auth user
-  const { data: authUser, error: authError } = await supabase.auth.admin.createUser({
-    email: cleanEmail,
-    password,
-    email_confirm: true,
-    user_metadata: { business_name: cleanBusinessName, owner_name: owner_name ?? null },
-  })
-
-  if (authError) {
-    return NextResponse.json({ error: authError.message }, { status: 400 })
+  // 1. Create the owner's login
+  let userId: string
+  try {
+    const user = await createPasswordUser({
+      email: cleanEmail,
+      password: password as string,
+      name: owner_name || cleanBusinessName,
+    })
+    userId = user.id
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Could not create the login.'
+    return NextResponse.json({ error: message }, { status: 400 })
   }
 
-  const userId = authUser.user.id
-
-  // 2. Insert client record (id = auth user id so RLS works)
-  const { data: client, error: clientError } = await supabase
+  // 2. Insert client record (id = the login's user id)
+  const { data: client, error: clientError } = await db
     .from('clients')
     .insert({
       id: userId,
@@ -191,14 +186,14 @@ export async function POST(req: NextRequest) {
     .single()
 
   if (clientError) {
-    // rollback: delete auth user
-    await supabase.auth.admin.deleteUser(userId)
+    // rollback: delete the login
+    await deleteAuthUser(userId)
     return NextResponse.json({ error: clientError.message }, { status: 500 })
   }
 
   // 3. Create telephony config (optional)
   if (provisioned_phone_number && forwarding_phone_number) {
-    const { error: telError } = await supabase.from('telephony_config').insert({
+    const { error: telError } = await db.from('telephony_config').insert({
       client_id: userId,
       provisioned_phone_number,
       forwarding_phone_number,
@@ -206,15 +201,15 @@ export async function POST(req: NextRequest) {
     })
 
     if (telError) {
-      await supabase.from('clients').delete().eq('id', userId)
-      await supabase.auth.admin.deleteUser(userId)
+      await db.from('clients').delete().eq('id', userId)
+      await deleteAuthUser(userId)
       return NextResponse.json({ error: telError.message }, { status: 500 })
     }
   }
 
   // 4. Create default text template (optional)
   if (sms_template) {
-    await supabase.from('text_templates').insert({
+    await db.from('text_templates').insert({
       client_id: userId,
       trigger_event: 'no-answer',
       sms_body: sms_template,

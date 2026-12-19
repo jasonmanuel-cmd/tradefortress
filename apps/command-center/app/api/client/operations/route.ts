@@ -1,23 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
-import { createClient, SupabaseClient } from '@supabase/supabase-js'
-import { cookies } from 'next/headers'
+import { getSessionUser } from '@/lib/session'
+import { requireDb } from '@/lib/db-admin'
+import type { Db } from '@/lib/db-query'
 import type { TradeKind, TradeRecord } from '@/lib/trade-types'
 
 const itemKinds = new Set<TradeKind>(['permit', 'document', 'proposal', 'material'])
 const statuses = new Set(['open', 'scheduled', 'in_progress', 'complete', 'cancelled', 'draft', 'sent', 'approved', 'expired', 'ordered', 'received'])
 
 async function userId() {
-  const store = await cookies()
-  const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    cookies: { getAll: () => store.getAll(), setAll: (items) => items.forEach(({ name, value, options }) => store.set(name, value, options)) },
-  })
-  const { data: { user } } = await client.auth.getUser()
+  const user = await getSessionUser()
   return user?.id
 }
 
 function admin() {
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { autoRefreshToken: false, persistSession: false } })
+  return requireDb()
 }
 
 function problem(status: number, title: string, detail: string) {
@@ -33,13 +29,13 @@ async function accountBlocked(clientId: string) {
   return data?.status === 'suspended'
 }
 
-async function customerName(db: SupabaseClient, clientId: string, customerId?: string) {
+async function customerName(db: Db, clientId: string, customerId?: string) {
   if (!customerId) return null
   const { data } = await db.from('trade_customers').select('name').eq('id', customerId).eq('client_id', clientId).maybeSingle()
   return data?.name ?? null
 }
 
-async function jobName(db: SupabaseClient, clientId: string, jobId?: string) {
+async function jobName(db: Db, clientId: string, jobId?: string) {
   if (!jobId) return null
   const { data } = await db.from('trade_jobs').select('title').eq('id', jobId).eq('client_id', clientId).maybeSingle()
   return data?.title ?? null

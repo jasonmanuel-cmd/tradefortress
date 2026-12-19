@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { createClient, LeadLog } from '@/lib/supabase'
+import { getBrowserSession } from '@/lib/auth-browser'
+import type { LeadLog } from '@/lib/types'
 import { formatPhone, timeAgo } from '@/lib/utils'
 import Navbar from '@/components/Navbar'
 
@@ -32,7 +33,6 @@ const INPUT: React.CSSProperties = {
 
 export default function LeadDetailPage() {
   const router = useRouter()
-  const supabase = createClient()
   const params = useParams<{ id: string }>()
 
   const [loading, setLoading] = useState(true)
@@ -43,7 +43,7 @@ export default function LeadDetailPage() {
   const [saved, setSaved] = useState(false)
 
   const fetchLead = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession()
+    const session = await getBrowserSession()
     if (!session) { router.push('/signon'); return }
 
     const res = await fetch(`/api/client/leads/${params.id}`)
@@ -53,7 +53,7 @@ export default function LeadDetailPage() {
     setContactName(data.lead.contact_name ?? '')
     setNotes(data.lead.notes ?? '')
     setLoading(false)
-  }, [router, supabase, params.id])
+  }, [router, params.id])
 
   useEffect(() => { fetchLead() }, [fetchLead])
 

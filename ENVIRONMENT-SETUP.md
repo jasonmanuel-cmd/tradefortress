@@ -4,18 +4,19 @@ No real credentials are stored in this repository. Copy each service’s `.env.e
 
 ## Minimum stack for the master command center
 
-### 1. Supabase
+### 1. Database and sign-in (Neon Postgres + Better Auth)
 
-Create one production Supabase project and run the SQL migrations under `apps/command-center/supabase/migrations` in filename order.
+The command center runs on any Postgres; production uses Neon. Sign-in is Better Auth, stored in the same database (`user`, `session`, `account`, `verification` tables). There is no Supabase dependency.
 
 Set:
 
-- `NEXT_PUBLIC_SUPABASE_URL`: project URL; safe for browser use
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: public/anon key; safe for browser use only when Row Level Security is correct
-- `SUPABASE_URL`: project URL for server routes
-- `SUPABASE_SERVICE_ROLE_KEY`: server-only service-role key; never expose it with a `NEXT_PUBLIC_` prefix
+- `DATABASE_URL`: the pooled Postgres connection string; server-only
+- `BETTER_AUTH_SECRET`: a long random string (`openssl rand -base64 32`); server-only. Changing it signs everyone out.
+- `BETTER_AUTH_URL` (optional): the public site URL used in sign-in and password-reset links; defaults to `NEXT_PUBLIC_APP_URL`
 
-Before launch, verify that Row Level Security isolates every client by `client_id` and that admin routes never return service-role credentials.
+Then run `npm run db:migrate` and `npm run admin:create` from `apps/command-center` (see section 6).
+
+There is no row-level security: the browser never talks to the database. Every route reads the signed-in user on the server and filters by `client_id`, so before launch verify with two test businesses that neither can read the other's leads, jobs or settings.
 
 ### 2. Telnyx
 
@@ -70,7 +71,9 @@ Set:
 
 ### 6. Migrations
 
-Apply every file in `apps/command-center/supabase/migrations` in filename order. The latest migration (`20261019_add_trial_signup_and_billing.sql`) adds trial metadata, Stripe identifiers, the billing event ledger, and the `expire_finished_trials()` function required by the cron job.
+From `apps/command-center`, run `DATABASE_URL=... npm run db:migrate`. It applies each file in `db/migrations` once, in filename order, and records it in `_schema_migrations`. `0001_init.sql` holds the full schema, including the billing event ledger and the `expire_finished_trials()` function the cron job calls.
+
+Create the first admin login with `DATABASE_URL=... ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run admin:create`. Never write the password into a file: the repository is public.
 
 ### 7. Module URLs and health checks
 
@@ -118,8 +121,8 @@ This module organizes construction payment and document workflows. It must not b
 ## Deployment order
 
 1. Choose the production domain and decide whether `leadshield.live` remains public or redirects to a Trade Fortress domain.
-2. Create Supabase, run migrations, enable RLS, and create a non-production test tenant.
-3. Deploy the command center with Supabase configured; verify authentication and tenant isolation.
+2. Create the Neon database, run `npm run db:migrate`, create the admin login, and create a non-production test tenant.
+3. Deploy the command center with `DATABASE_URL` and `BETTER_AUTH_SECRET` set; verify sign-in and tenant isolation.
 4. Configure Telnyx in a test flow and validate consent, STOP, retry, and delivery logging.
 5. Configure Resend with a verified domain and monitored mailbox.
 6. Configure Stripe test mode and verify the full billing lifecycle.
