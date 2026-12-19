@@ -1,4 +1,4 @@
-import { createServerClient } from '@supabase/ssr'
+import { getSessionCookie } from 'better-auth/cookies'
 import { NextResponse, type NextRequest } from 'next/server'
 
 const PROTECTED_PREFIXES = ['/crm', '/admin']
@@ -13,46 +13,23 @@ function isProtected(pathname: string) {
  * Next.js proxy (formerly middleware).
  *
  * Responsibilities:
- *  1. Refresh the Supabase auth cookies so server components and route
- *     handlers see a valid session.
- *  2. Block anonymous visitors from /crm and /admin before any page renders.
- *  3. Send already-signed-in visitors away from the sign-in screen.
+ *  1. Block anonymous visitors from /crm and /admin before any page renders.
+ *  2. Send already-signed-in visitors away from the sign-in screen.
  */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl
-  let response = NextResponse.next({ request })
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!process.env.DATABASE_URL || !process.env.BETTER_AUTH_SECRET) {
     if (isProtected(pathname)) {
       return NextResponse.redirect(new URL('/signon?setup=required', request.url))
     }
-    return response
+    return NextResponse.next({ request })
   }
 
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll()
-      },
-      setAll(cookiesToSet, headers) {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-        response = NextResponse.next({ request })
-        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
-        Object.entries(headers ?? {}).forEach(([key, value]) => response.headers.set(key, value))
-      },
-    },
-  })
-
-  let signedIn = false
-  try {
-    const { data } = await supabase.auth.getUser()
-    signedIn = Boolean(data.user)
-  } catch {
-    signedIn = false
-  }
+  // A fast check for the session cookie only. Every protected page and API
+  // route still verifies the session against the database before it shows
+  // or changes anything, so a forged cookie gets nothing.
+  const signedIn = Boolean(getSessionCookie(request))
 
   if (!signedIn && isProtected(pathname)) {
     const signInUrl = new URL('/signon', request.url)
@@ -67,7 +44,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(safeTarget, request.url))
   }
 
-  return response
+  return NextResponse.next({ request })
 }
 
 export const config = {

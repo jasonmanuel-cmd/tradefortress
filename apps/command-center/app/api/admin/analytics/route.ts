@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getAdmin, isAdminSession } from '@/lib/supabase-admin'
+import { getAdmin, isAdminSession } from '@/lib/db-admin'
 
 function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -8,8 +8,8 @@ function unauthorized() {
 export async function GET() {
   if (!await isAdminSession()) return unauthorized()
 
-  const supabase = getAdmin()
-  if (!supabase) {
+  const db = getAdmin()
+  if (!db) {
     return NextResponse.json({ error: 'Not configured' }, { status: 500 })
   }
 
@@ -19,35 +19,35 @@ export async function GET() {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
 
   // Total clients
-  const { count: totalClients } = await supabase
+  const { count: totalClients } = await db
     .from('clients').select('*', { count: 'exact', head: true })
 
   // Active clients
-  const { count: activeClients } = await supabase
+  const { count: activeClients } = await db
     .from('clients').select('*', { count: 'exact', head: true })
     .eq('status', 'active')
 
   // Total leads ever
-  const { count: totalLeads } = await supabase
+  const { count: totalLeads } = await db
     .from('lead_logs').select('*', { count: 'exact', head: true })
 
   // Leads in last 30 days
-  const { count: leads30d } = await supabase
+  const { count: leads30d } = await db
     .from('lead_logs').select('*', { count: 'exact', head: true })
     .gte('timestamp', thirtyDaysAgo)
 
   // Leads today
-  const { count: leadsToday } = await supabase
+  const { count: leadsToday } = await db
     .from('lead_logs').select('*', { count: 'exact', head: true })
     .gte('timestamp', startOfToday)
 
   // Active tracking numbers
-  const { count: activeNumbers } = await supabase
+  const { count: activeNumbers } = await db
     .from('telephony_config').select('*', { count: 'exact', head: true })
     .eq('is_active', true)
 
   // SMS sent/failed stats (last 30 days)
-  const { data: smsStats } = await supabase
+  const { data: smsStats } = await db
     .from('lead_logs')
     .select('sms_sent_status')
     .gte('timestamp', thirtyDaysAgo)
@@ -56,7 +56,7 @@ export async function GET() {
   const smsFailed = smsStats?.filter(r => r.sms_sent_status === 'failed').length ?? 0
 
   // Revenue this month
-  const { data: payments } = await supabase
+  const { data: payments } = await db
     .from('client_payments')
     .select('amount')
     .eq('status', 'paid')
@@ -65,7 +65,7 @@ export async function GET() {
   const revenueThisMonth = payments?.reduce((sum, p) => sum + Number(p.amount), 0) ?? 0
 
   // Revenue all time
-  const { data: allPaid } = await supabase
+  const { data: allPaid } = await db
     .from('client_payments')
     .select('amount')
     .eq('status', 'paid')
@@ -74,7 +74,7 @@ export async function GET() {
 
   // Lead volume by day (last 7 days)
   const sevenDaysAgo = new Date(now.getTime() - 7 * 86400000).toISOString()
-  const { data: recentLeads } = await supabase
+  const { data: recentLeads } = await db
     .from('lead_logs')
     .select('timestamp, client_id')
     .gte('timestamp', sevenDaysAgo)
@@ -92,14 +92,14 @@ export async function GET() {
   }
 
   // Top clients by lead count
-  const { data: topClients } = await supabase
+  const { data: topClients } = await db
     .from('clients')
     .select('id, business_name')
     .eq('status', 'active')
 
   const clientLeadCounts: Array<{ business_name: string; lead_count: number }> = []
   for (const client of topClients ?? []) {
-    const { count } = await supabase
+    const { count } = await db
       .from('lead_logs')
       .select('*', { count: 'exact', head: true })
       .eq('client_id', client.id)
@@ -111,7 +111,7 @@ export async function GET() {
   clientLeadCounts.sort((a, b) => b.lead_count - a.lead_count)
 
   // Status distribution
-  const { data: statusRows } = await supabase
+  const { data: statusRows } = await db
     .from('lead_logs')
     .select('status')
 

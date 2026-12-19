@@ -67,10 +67,9 @@ Still unverified until a real call: that the Telnyx number forwards to the owner
 
 These cannot be completed from code alone. Each one is a **blocker** for charging money.
 
-1. **Run the migrations.** Apply every file in `supabase/migrations` in filename order,
-   including `20261019_add_trial_signup_and_billing.sql` and
-   `20261218_missed_call_dedupe.sql`. The billing webhook and trial
-   signup need its columns and the `billing_events` table.
+1. **Run the migrations.** `npm run db:migrate` applies `db/migrations` to the
+   database in `DATABASE_URL`. The Neon production database already has
+   `0001_init.sql`; the script skips files it has recorded.
 2. **Verify tenant isolation.** Create two test businesses and confirm neither can read
    or update the other's leads, jobs, templates, or billing data. Check RLS from a
    browser session, not only through the service role.
@@ -114,7 +113,7 @@ These cannot be completed from code alone. Each one is a **blocker** for chargin
 ## 4. Recommended launch sequence
 
 1. Merge this branch and deploy a preview.
-2. Run migrations in the staging Supabase project; configure staging keys for all
+2. Run `npm run db:migrate` on a staging Neon branch; configure staging keys for all
    providers.
 3. Walk the funnel end to end: `/pricing` → `/start-trial` → `/crm` → trial → checkout
    (test mode) → webhook → `/crm/billing` shows paid → cancel → access downgraded.

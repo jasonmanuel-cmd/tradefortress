@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase'
+import { getBrowserSession, signOut } from '@/lib/auth-browser'
 import { formatPhone } from '@/lib/utils'
 import Navbar from '@/components/Navbar'
 
@@ -24,7 +24,6 @@ const INPUT: React.CSSProperties = {
 
 export default function CrmSettings() {
   const router = useRouter()
-  const supabase = createClient()
 
   const [loading, setLoading] = useState(true)
   const [bizName, setBizName] = useState('')
@@ -37,7 +36,7 @@ export default function CrmSettings() {
   const [signingOut, setSigningOut] = useState(false)
 
   const fetchData = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession()
+    const session = await getBrowserSession()
     if (!session) { router.push('/signon'); return }
 
     const res = await fetch('/api/client/template')
@@ -52,7 +51,7 @@ export default function CrmSettings() {
     })
     setSmsBody(data.template?.sms_body ?? '')
     setLoading(false)
-  }, [router, supabase])
+  }, [router])
 
   useEffect(() => { fetchData() }, [fetchData])
 
@@ -72,7 +71,7 @@ export default function CrmSettings() {
 
   const handleSignOut = async () => {
     setSigningOut(true)
-    await supabase.auth.signOut()
+    await signOut()
     router.push('/signon')
   }
 

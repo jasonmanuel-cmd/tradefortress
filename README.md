@@ -49,8 +49,8 @@ CI runs the same typecheck, build, and smoke suite on every pull request
 
 1. Import `jasonmanuel-cmd/tradefortress` into Vercel and set **Root Directory** to
    `apps/command-center`.
-2. Run every migration in `apps/command-center/supabase/migrations` in filename order
-   against the production Supabase project.
+2. Set `DATABASE_URL` (Neon, pooled) and `BETTER_AUTH_SECRET`, then from
+   `apps/command-center` run `npm run db:migrate` and `npm run admin:create`.
 3. Add the variables from `apps/command-center/.env.example` to Vercel's encrypted
    environment settings. Never expose service-role, Telnyx, Resend, Stripe, or cron
    secrets with a `NEXT_PUBLIC_` prefix.

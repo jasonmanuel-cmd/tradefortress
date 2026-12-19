@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient, LeadLog } from '@/lib/supabase'
+import { getBrowserSession } from '@/lib/auth-browser'
+import type { LeadLog } from '@/lib/types'
 import { formatPhone, timeAgo, getStatusColor, getStatusLabel } from '@/lib/utils'
 import Navbar from '@/components/Navbar'
 
@@ -38,7 +39,6 @@ function StatCard({ label, value, accent }: { label: string; value: number; acce
 
 export default function CrmDashboard() {
   const router = useRouter()
-  const supabase = createClient()
 
   const [loading, setLoading] = useState(true)
   const [notClient, setNotClient] = useState(false)
@@ -51,7 +51,7 @@ export default function CrmDashboard() {
   const [nameInput, setNameInput] = useState('')
 
   const fetchData = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession()
+    const session = await getBrowserSession()
     if (!session) { router.push('/signon'); return }
 
     const res = await fetch('/api/client/leads')
@@ -68,7 +68,7 @@ export default function CrmDashboard() {
     // Check if first visit
     const visited = localStorage.getItem('ls_welcome_dismissed')
     if (!visited) setDismissWelcome(false)
-  }, [router, supabase])
+  }, [router])
 
   useEffect(() => { fetchData() }, [fetchData])
 

@@ -2,15 +2,14 @@
 
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase'
+import { signOut } from '@/lib/auth-browser'
 
 export default function Navbar() {
   const pathname = usePathname()
   const router = useRouter()
-  const supabase = createClient()
 
   async function handleSignOut() {
-    await supabase.auth.signOut()
+    await signOut()
     router.push('/signon')
     router.refresh()
   }

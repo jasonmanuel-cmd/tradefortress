@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+import { headers } from 'next/headers'
 import { enforceRateLimit, jsonError, noStore } from '@/lib/api'
 import { clientIp } from '@/lib/rate-limit'
-import { getAdmin } from '@/lib/supabase-admin'
+import { getAdmin } from '@/lib/db-admin'
+import { authConfigured, signInWithPassword } from '@/lib/auth'
 
 const INVALID_LOGIN = 'Invalid username or password.'
 
@@ -32,9 +32,7 @@ export async function POST(request: Request) {
   }
 
   const admin = getAdmin()
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!admin || !url || !anonKey) {
+  if (!admin || !authConfigured()) {
     return jsonError('Sign-in is temporarily unavailable. Please try again shortly.', 503)
   }
 
@@ -70,16 +68,8 @@ export async function POST(request: Request) {
     )
   }
 
-  const cookieStore = await cookies()
-  const supabase = createServerClient(url, anonKey, {
-    cookies: {
-      getAll: () => cookieStore.getAll(),
-      setAll: (items) => items.forEach(({ name, value, options }) => cookieStore.set(name, value, options)),
-    },
-  })
-
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-  if (error || !data.user) {
+  const userId = await signInWithPassword(email, password, await headers())
+  if (!userId) {
     return jsonError(INVALID_LOGIN, 401)
   }
 
@@ -93,7 +83,7 @@ export async function POST(request: Request) {
     const { data: client } = await admin
       .from('clients')
       .select('id, role')
-      .eq('id', data.user.id)
+      .eq('id', userId)
       .maybeSingle()
     if (client?.role === 'admin') destination = '/admin'
   }

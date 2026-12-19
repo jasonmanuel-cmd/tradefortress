@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
 import { normalizeUsPhone } from '@/lib/validation'
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+import { getAdmin } from '@/lib/db-admin'
 
 function cleanHeaderValue(value: string) {
   return value.replace(/[^\x20-\x7E]/g, '').trim()
@@ -12,13 +9,10 @@ function cleanHeaderValue(value: string) {
 
 async function getDemoFromNumber() {
   if (process.env.TELNYX_DEMO_FROM_NUMBER) return process.env.TELNYX_DEMO_FROM_NUMBER
-  if (!supabaseUrl || !supabaseKey) return null
+  const db = getAdmin()
+  if (!db) return null
 
-  const supabase = createClient(supabaseUrl, supabaseKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  })
-
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('telephony_config')
     .select('provisioned_phone_number')
     .eq('is_active', true)

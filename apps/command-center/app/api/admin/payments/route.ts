@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdmin, isAdminSession } from '@/lib/supabase-admin'
+import { getAdmin, isAdminSession } from '@/lib/db-admin'
 
 function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -8,12 +8,12 @@ function unauthorized() {
 export async function GET() {
   if (!await isAdminSession()) return unauthorized()
 
-  const supabase = getAdmin()
-  if (!supabase) {
+  const db = getAdmin()
+  if (!db) {
     return NextResponse.json({ error: 'Not configured' }, { status: 500 })
   }
 
-  const { data: payments, error } = await supabase
+  const { data: payments, error } = await db
     .from('client_payments')
     .select('*, clients(business_name, email)')
     .order('created_at', { ascending: false })
@@ -28,8 +28,8 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   if (!await isAdminSession()) return unauthorized()
 
-  const supabase = getAdmin()
-  if (!supabase) {
+  const db = getAdmin()
+  if (!db) {
     return NextResponse.json({ error: 'Not configured' }, { status: 500 })
   }
 
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'client_id and amount required' }, { status: 400 })
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('client_payments')
     .insert({
       client_id,

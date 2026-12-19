@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import { createClient } from '@/lib/supabase'
+import { getBrowserSession } from '@/lib/auth-browser'
 import { PLANS, getPlan, TRIAL_DAYS } from '@/lib/plans'
 
 const C = {
@@ -36,7 +36,7 @@ export default function BillingPage() {
   const [interval, setInterval] = useState<'month' | 'year'>('month')
 
   const load = useCallback(async () => {
-    const { data: { session } } = await createClient().auth.getSession()
+    const session = await getBrowserSession()
     if (!session) { router.push('/signon?next=/crm/billing'); return }
 
     const response = await fetch('/api/client/template')

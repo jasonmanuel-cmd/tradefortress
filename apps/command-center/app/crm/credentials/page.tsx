@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Navbar from '@/components/Navbar'
-import { createClient } from '@/lib/supabase'
+import { getBrowserSession } from '@/lib/auth-browser'
 
 type DocStatus = 'ready' | 'expiring' | 'missing'
 type Priority = 'critical' | 'watch' | 'clear'
@@ -173,7 +173,6 @@ function loadAccounts() {
 
 export default function CredentialsPage() {
   const router = useRouter()
-  const supabase = createClient()
 
   const [loading, setLoading] = useState(true)
   const [accounts, setAccounts] = useState<CredentialAccount[]>([])
@@ -181,7 +180,7 @@ export default function CredentialsPage() {
   const [notice, setNotice] = useState('Build vendor packets for commercial jobs that stall after the quote.')
 
   const verifySession = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession()
+    const session = await getBrowserSession()
     if (!session) {
       router.push('/signon')
       return
@@ -191,7 +190,7 @@ export default function CredentialsPage() {
     setAccounts(loaded)
     setSelectedId(loaded[0]?.id ?? '')
     setLoading(false)
-  }, [router, supabase])
+  }, [router])
 
   useEffect(() => { verifySession() }, [verifySession])
 

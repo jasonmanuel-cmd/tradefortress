@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import { createClient } from '@/lib/supabase'
+import { getBrowserSession } from '@/lib/auth-browser'
 import type { TradeKind as Kind, TradeRecord as RecordItem, TradeRecordsResponse } from '@/lib/trade-types'
 
 const kinds: { key: Kind; label: string; icon: string }[] = [
@@ -23,7 +23,7 @@ export default function OperationsPage() {
   const [form, setForm] = useState({ title: '', customer_id: '', job_id: '', phone: '', due_date: '', amount: '', quantity: '', unit: '', notes: '' })
 
   const load = useCallback(async () => {
-    const { data: { session } } = await createClient().auth.getSession()
+    const session = await getBrowserSession()
     if (!session) return router.push('/signon')
     const res = await fetch('/api/client/operations')
     const data = await res.json() as TradeRecordsResponse & { detail?: string }

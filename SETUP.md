@@ -13,7 +13,7 @@ The command center is the master customer and job record. Specialist services re
 ## 1. Accounts you need
 
 1. **Vercel** for the command center, lead engine, and Grant Command deployments.
-2. **Supabase** for authentication and the master Postgres database.
+2. **Neon Postgres** for the master database, with **Better Auth** sign-in stored in it.
 3. **Telnyx** for a tracking number, missed-call webhook, and SMS replies.
 4. **Google Places API** for local-business lead discovery.
 5. **Netlify** for SmallClaimsPro functions and scheduled workers.
@@ -26,10 +26,10 @@ Optional lead-research providers are Gemini, Perplexity, CapSolver, and a reside
 
 ## 2. Master command center
 
-1. Create or select the Supabase project.
-2. Apply every SQL file in `apps/command-center/supabase/migrations` in filename order.
-3. Copy `apps/command-center/.env.example` to `.env.local` and enter the Supabase keys.
-4. Create separate admin and client users. Set each `clients.role`; never share the service-role key with a browser.
+1. Create or select the Neon project and copy its pooled connection string.
+2. Copy `apps/command-center/.env.example` to `.env.local` and set `DATABASE_URL` and `BETTER_AUTH_SECRET`.
+3. Run `npm run db:migrate` in `apps/command-center`.
+4. Create the admin login with `ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run admin:create`, then add client businesses from `/admin`.
 5. In Telnyx, point the missed-call webhook to `https://YOUR-DOMAIN/api/webhook/missed-call` and configure a messaging number.
 6. Deploy `apps/command-center` to Vercel and set the same environment variables there.
 
@@ -67,7 +67,7 @@ Set the deployed URL as `NEXT_PUBLIC_LEAD_ENGINE_URL` in the command center.
 
 For every trades customer:
 
-1. Create a Supabase auth user and matching `clients` row with `role=client`.
+1. Add the business from `/admin` (this creates its login and its `clients` row with `role=client`).
 2. Assign a Telnyx tracking number and test call forwarding plus missed-call SMS.
 3. Add the customer, first job, credentials, and service-area settings.
 4. Confirm the account cannot open `/admin` or another tenant's records.
@@ -80,7 +80,7 @@ Do not accept a customer's live payment until all of these pass:
 
 - `npm run install:all`
 - `npm run check`
-- Supabase migrations are applied and row-level security is enabled.
+- `npm run db:migrate` has been run against the production database.
 - Admin/client role isolation and two different tenant accounts are tested.
 - Telnyx signature, forwarding, opt-out handling, and SMS delivery are verified.
 - Square signature and duplicate-event handling are verified in sandbox.
@@ -91,7 +91,7 @@ Do not accept a customer's live payment until all of these pass:
 
 ## 8. Multi-client orchestrator
 
-1. Apply `apps/command-center/supabase/migrations/20260722_add_orchestrator.sql`.
+1. Run `npm run db:migrate` (the orchestrator tables are in `db/migrations/0001_init.sql`).
 2. Add one `client_modules` row per purchased module. Every client receives `core`; grants remain optional.
 3. Configure the three server-side health URLs in `apps/command-center/.env.local`.
 4. Sign in as an admin and open `/admin/orchestrator`.

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdmin } from '@/lib/supabase-admin'
+import { getAdmin } from '@/lib/db-admin'
 import { normalizePlanKey, PLAN_MAP } from '@/lib/plans'
 import { verifyStripeSignature } from '@/lib/stripe'
 
@@ -18,11 +18,11 @@ function asNumber(value: unknown): number | null {
 }
 
 async function clientIdForCustomer(
-  supabase: NonNullable<ReturnType<typeof getAdmin>>,
+  db: NonNullable<ReturnType<typeof getAdmin>>,
   customerId: string | null,
 ) {
   if (!customerId) return null
-  const { data } = await supabase
+  const { data } = await db
     .from('clients')
     .select('id')
     .eq('stripe_customer_id', customerId)
@@ -45,14 +45,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid signature.' }, { status: 401 })
   }
 
-  const supabase = getAdmin()
-  if (!supabase) {
+  const db = getAdmin()
+  if (!db) {
     return NextResponse.json({ error: 'Billing is not configured.' }, { status: 503 })
   }
 
   // Idempotency: Stripe retries deliveries, so each event is processed once.
   if (event.id) {
-    const { error } = await supabase
+    const { error } = await db
       .from('billing_events')
       .insert({ event_id: event.id, event_type: event.type ?? 'unknown' })
 
@@ -71,11 +71,11 @@ export async function POST(request: NextRequest) {
       const clientId =
         asString(object.client_reference_id) ??
         asString(metadata.client_id) ??
-        (await clientIdForCustomer(supabase, asString(object.customer)))
+        (await clientIdForCustomer(db, asString(object.customer)))
 
       if (clientId) {
         const plan = normalizePlanKey(asString(metadata.plan) ?? asString(object.plan_tier))
-        await supabase
+        await db
           .from('clients')
           .update({
             status: 'active',
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
     if (type === 'customer.subscription.updated') {
       const metadata = (object.metadata ?? {}) as Record<string, unknown>
       const clientId =
-        asString(metadata.client_id) ?? (await clientIdForCustomer(supabase, asString(object.customer)))
+        asString(metadata.client_id) ?? (await clientIdForCustomer(db, asString(object.customer)))
       const subscriptionStatus = asString(object.status)
 
       if (clientId) {
@@ -108,13 +108,13 @@ export async function POST(request: NextRequest) {
           updates.stripe_subscription_id = null
         }
         if (Object.keys(updates).length > 0) {
-          await supabase.from('clients').update(updates).eq('id', clientId)
+          await db.from('clients').update(updates).eq('id', clientId)
         }
       }
     }
 
     if (type === 'invoice.paid') {
-      const clientId = await clientIdForCustomer(supabase, asString(object.customer))
+      const clientId = await clientIdForCustomer(db, asString(object.customer))
       if (clientId) {
         const amount = asNumber(object.amount_paid) ?? 0
         const periodStart = typeof object.period_start === 'number'
@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
           ? new Date(object.period_end * 1000)
           : new Date(Date.now() + 30 * 86400000)
 
-        await supabase.from('client_payments').insert({
+        await db.from('client_payments').insert({
           client_id: clientId,
           amount,
           status: 'paid',
@@ -136,21 +136,21 @@ export async function POST(request: NextRequest) {
           period_end: periodEnd.toISOString().slice(0, 10),
         })
 
-        await supabase.from('clients').update({ payment_status: 'paid' }).eq('id', clientId)
+        await db.from('clients').update({ payment_status: 'paid' }).eq('id', clientId)
       }
     }
 
     if (type === 'invoice.payment_failed') {
-      const clientId = await clientIdForCustomer(supabase, asString(object.customer))
+      const clientId = await clientIdForCustomer(db, asString(object.customer))
       if (clientId) {
-        await supabase.from('clients').update({ payment_status: 'overdue' }).eq('id', clientId)
+        await db.from('clients').update({ payment_status: 'overdue' }).eq('id', clientId)
       }
     }
 
     if (type === 'customer.subscription.deleted') {
-      const clientId = await clientIdForCustomer(supabase, asString(object.customer))
+      const clientId = await clientIdForCustomer(db, asString(object.customer))
       if (clientId) {
-        await supabase
+        await db
           .from('clients')
           .update({ payment_status: 'unpaid', stripe_subscription_id: null })
           .eq('id', clientId)
@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
     console.error('Stripe webhook handling failed:', error)
     // Remove the idempotency marker so Stripe's retry is processed.
     if (event.id) {
-      await supabase.from('billing_events').delete().eq('event_id', event.id)
+      await db.from('billing_events').delete().eq('event_id', event.id)
     }
     // Returning 500 asks Stripe to retry.
     return NextResponse.json({ error: 'Webhook handler failed.' }, { status: 500 })

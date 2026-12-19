@@ -4,7 +4,7 @@ The command center is a Next.js application intended for Vercel. A successful lo
 
 ## Required setup
 
-1. Create the production Supabase project, run every migration in `supabase/migrations` in filename order, and verify tenant isolation with two test clients.
+1. Create the production Neon database, set `DATABASE_URL` and `BETTER_AUTH_SECRET`, run `npm run db:migrate` and `npm run admin:create`, and verify tenant isolation with two test clients.
 2. Add the variables from `.env.example` to the host's encrypted environment manager. Never expose service-role, Telnyx, Resend, Stripe, cron, or sync secrets with a `NEXT_PUBLIC_` prefix.
 3. Register and configure Telnyx messaging, set the signed webhook endpoint to `/api/webhook/missed-call`, and verify consent, STOP handling, retries, duplicates, and delivery logging.
 4. Verify the Resend sending domain and monitored reply mailbox, then set `SIGNUP_NOTIFY_EMAIL`.
@@ -44,4 +44,4 @@ Rollback when authentication or tenant isolation fails, signed Telnyx events sto
 
 ## Current release boundary
 
-Do not call the system production-ready until real Supabase, Telnyx, Resend, and billing credentials are configured and the end-to-end tests above pass on the deployed domain. The public landing page can be previewed without those credentials; the live SMS demo correctly returns unavailable when Telnyx is not configured.
+Do not call the system production-ready until a real database, Telnyx, Resend, and billing credentials are configured and the end-to-end tests above pass on the deployed domain. The public landing page can be previewed without those credentials; the live SMS demo correctly returns unavailable when Telnyx is not configured.

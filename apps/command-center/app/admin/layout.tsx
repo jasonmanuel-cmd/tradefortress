@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { isAdminSession } from '@/lib/supabase-admin'
-import { supabaseConfigured } from '@/lib/session'
+import { isAdminSession } from '@/lib/db-admin'
+import { sessionConfigured } from '@/lib/session'
 
 export const metadata: Metadata = {
   title: 'Administration',
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  if (!supabaseConfigured()) {
+  if (!sessionConfigured()) {
     redirect('/signon?setup=required')
   }
 
