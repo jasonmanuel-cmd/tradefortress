@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og'
 
-export const alt = 'Trade Fortress command center for trade businesses'
+export const alt = 'Trade Fortress estimate recovery for contractors'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
@@ -26,10 +26,10 @@ export default function OpenGraphImage() {
         Trade Fortress
       </div>
       <div style={{ marginTop: 24, maxWidth: 950, color: '#D7DEEA', fontSize: 38, lineHeight: 1.2 }}>
-        Protect leads. Run jobs. Keep the paperwork ready.
+        Stop letting good estimates go cold.
       </div>
       <div style={{ marginTop: 54, color: '#FFD166', fontSize: 24, fontWeight: 700 }}>
-        One command center for the whole operation.
+        Hands-on estimate follow-up and office organization.
       </div>
     </div>,
     size,

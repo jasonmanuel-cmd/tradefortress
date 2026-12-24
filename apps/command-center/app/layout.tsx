@@ -1,16 +1,16 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { Analytics } from '@vercel/analytics/next'
-import { SITE_NAME, SITE_URL, SUPPORT_EMAIL } from '@/lib/site'
+import { SITE_NAME, PUBLIC_SITE_URL, SUPPORT_EMAIL } from '@/lib/site'
 
 export const metadata: Metadata = {
   title: {
-    default: 'Trade Fortress | Command Center for Trade Businesses',
+    default: 'Trade Fortress | Contractor Estimate Follow-Up',
     template: '%s | Trade Fortress',
   },
   description:
-    'Protect leads, manage jobs and paperwork, and prepare for commercial work from one command center built for trade-service businesses.',
-  metadataBase: new URL(SITE_URL),
+    'Organize contractor estimates and follow-up with a hands-on office workflow reset from COAI in Bakersfield.',
+  metadataBase: new URL(PUBLIC_SITE_URL),
   applicationName: SITE_NAME,
   authors: [{ name: 'Chaotically Organized AI' }],
   creator: 'Chaotically Organized AI',
@@ -20,10 +20,10 @@ export const metadata: Metadata = {
     apple: [{ url: '/trade-fortress-logo.jpg' }],
   },
   openGraph: {
-    title: 'Trade Fortress | Command Center for Trade Businesses',
+    title: 'Trade Fortress | Contractor Estimate Follow-Up',
     description:
-      'Protect leads, manage jobs and paperwork, and prepare for commercial work from one trade-business command center.',
-    url: SITE_URL,
+      'Stop letting good estimates go cold. Hands-on estimate tracking and follow-up for trades businesses.',
+    url: PUBLIC_SITE_URL,
     siteName: SITE_NAME,
     type: 'website',
     locale: 'en_US',
@@ -38,9 +38,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Trade Fortress | Command Center for Trade Businesses',
+    title: 'Trade Fortress | Contractor Estimate Follow-Up',
     description:
-      'Protect leads, manage jobs and paperwork, and prepare for commercial work in one command center.',
+      'Stop letting good estimates go cold. Hands-on estimate tracking and follow-up for trades businesses.',
     images: ['/opengraph-image'],
   },
   robots: {
@@ -49,7 +49,9 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true, 'max-image-preview': 'large' },
   },
   keywords: [
-    'trade business software',
+    'contractor estimate follow-up',
+    'organize construction company',
+    'flooring contractor estimate tracking',
     'contractor CRM',
     'missed call text back',
     'contractor lead management',
