@@ -1,0 +1,123 @@
+.page{--navy:#102a43;--navy-2:#173f6b;--gold:#f3c255;--paper:#f7f3e8;--slip:#f8b9c8;--slip-line:#b5566f;--pen:#1f3a93;--soft:#52667a;--rule:#d8e2e8;
+  background:#fff;color:var(--navy);font:400 1.125rem/1.55 var(--font-body),system-ui,sans-serif}
+.wrap{width:min(100% - 2.5rem,70rem);margin-inline:auto}
+.page h1,.page h2,.page h3{font-family:var(--font-headline),"Arial Narrow",sans-serif;font-weight:700;line-height:1.05;text-wrap:balance}
+.page h1{font-size:clamp(2.9rem,7.2vw,5.25rem);line-height:.98;letter-spacing:-.01em}
+.page h2{font-size:clamp(2.1rem,4.2vw,3.1rem)}
+.page h3{font-size:1.6rem;font-weight:600}
+.page p{max-width:62ch}
+.page a{text-decoration:underline;text-underline-offset:.2em}
+.page ul,.page ol{list-style:none}
+.page :focus-visible{outline:3px solid var(--pen);outline-offset:3px;border-radius:2px}
+.page .top :focus-visible,.page .pitch :focus-visible{outline-color:var(--gold)}
+.page .skip{position:absolute;left:-999px;background:#fff;padding:.75rem 1rem;z-index:5}
+.page .skip:focus{left:1rem;top:1rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+.page .btn{display:inline-block;background:var(--gold);color:var(--navy);font-weight:600;font-size:1.2rem;padding:.85rem 1.5rem;border-radius:6px;text-decoration:none}
+.page .btn:hover{background:#ffd982}
+.page .dark{background:var(--navy);color:#fff}
+.page .dark:hover{background:var(--navy-2)}
+.actions{display:flex;flex-wrap:wrap;gap:1rem 1.75rem;align-items:center}
+.plain{display:inline-block;font-weight:600;padding:.6rem 0}
+
+.top,.hero,.own{background:var(--navy);color:#fff}
+.topRow{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:5rem}
+.page .brand{font:700 1.6rem/1.05 var(--font-headline),sans-serif;text-decoration:none;padding:.4rem 0}
+.topCall{font-weight:600;white-space:nowrap;padding:.6rem 0}
+
+.hero{padding:2.5rem 0 5.5rem}
+.heroGrid{display:grid;grid-template-columns:1.05fr 1fr;gap:4rem;align-items:start}
+.pitch{padding-top:3rem}
+.lead{font-size:1.3rem;line-height:1.5;margin:1.5rem 0 2rem;color:#dbe6ef}
+.fine{margin-top:1rem;color:#b3c5d5}
+
+/* Height of the finished example, so the page does not jump as it plays */
+.demo{position:relative;color:var(--navy);min-height:37rem}
+.slip{background:var(--slip);padding:1.5rem 1.6rem 1.7rem;transform:rotate(-2deg);position:relative;z-index:1;box-shadow:0 14px 30px #04101c80}
+/* Perforated top edge, torn off the pad */
+.slip::before{content:"";position:absolute;left:0;right:0;top:-5px;height:10px;background:radial-gradient(circle at 6px 0,transparent 4px,var(--slip) 4.5px) 0 0/12px 10px}
+.page .slip h2{color:#7c2440;font-size:2.1rem;margin-bottom:.9rem}
+.slip dl{display:grid;grid-template-columns:1fr 1.35fr;gap:.35rem 1.25rem}
+.slip dl div{display:flex;align-items:baseline;gap:.6rem;border-bottom:1.5px solid var(--slip-line);min-height:2.6rem}
+.slip .wide{grid-column:1/-1}
+.slip dt{color:#7c2440;font-size:1rem;white-space:nowrap}
+.slip dd{font:400 1.7rem/1.2 var(--font-hand),cursive;color:var(--pen);white-space:nowrap}
+.write{animation:write .45s ease-out}
+@keyframes write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+
+.thread{background:#fff;margin:-1rem 0 0 2.5rem;padding:2.4rem 1.4rem 1.2rem;border-radius:0 0 14px 14px;display:grid;gap:.8rem}
+.wait{font-weight:600}
+.page .bubble{background:#dceaf6;justify-self:end;max-width:88%;padding:.6rem .95rem;border-radius:16px 16px 4px 16px;font-size:1.02rem;line-height:1.4}
+.card{display:flex;justify-content:space-between;align-items:center;gap:1rem;border:1px solid var(--rule);border-left:5px solid var(--gold);padding:.7rem .9rem;font-size:1rem;line-height:1.35}
+.card strong{display:block;font-size:1.1rem}
+.status{font-weight:600;white-space:nowrap}
+.thread button{justify-self:start;font-weight:600;font-size:1.1rem;line-height:1;background:var(--pen);color:#fff;border-radius:6px;padding:.95rem 1.2rem}
+.thread button:hover{background:#172c70}
+.note{font-size:.95rem;color:var(--soft)}
+
+.block{padding-block:5.5rem}
+.two{display:grid;grid-template-columns:1fr 1.15fr;gap:4rem}
+.two>div>p{margin-top:1.25rem}
+.checks li{padding:1.1rem 0;border-bottom:1px solid var(--rule)}
+.checks li:first-child{padding-top:.3rem}
+.checks strong{display:block;font-size:1.3rem;font-weight:600;line-height:1.3}
+
+.quote{background:var(--gold)}
+.quote figure{padding-block:4rem}
+.quote blockquote{font:600 clamp(1.9rem,4vw,3rem)/1.12 var(--font-headline),sans-serif;max-width:52rem;text-wrap:balance}
+.quote figcaption{margin-top:1.25rem}
+
+.path{display:grid;grid-template-columns:repeat(3,1fr);gap:2.5rem;margin-top:2.5rem}
+.path li{border-top:4px solid var(--navy);padding-top:1.1rem}
+.price{font-weight:600;font-size:1.25rem;margin:.3rem 0 .6rem}
+.plans{margin-top:2rem;font-weight:600}
+
+.own{padding:5.5rem 0}
+.own p,.own caption{color:#dbe6ef}
+.own table{border-collapse:collapse;width:100%;align-self:start}
+.own caption{text-align:left;padding-bottom:.75rem}
+.own th,.own td{text-align:left;vertical-align:top;padding:.95rem 0;border-top:1px solid #3b5a78}
+.own th{font-weight:600;padding-right:1.5rem}
+.own td{width:50%}
+
+.work{margin-top:.9rem}
+.work li{padding:.7rem 0;border-top:1px solid var(--rule);color:var(--soft)}
+.page .work a{display:block;width:fit-content;font-weight:600;color:var(--navy)}
+
+.faq{padding-bottom:5.5rem}
+.faq h2{margin-bottom:1.5rem}
+.faq details{max-width:52rem;border-top:1px solid var(--rule)}
+.faq details:last-child{border-bottom:1px solid var(--rule)}
+.faq summary{font-weight:600;font-size:1.25rem;padding:1.05rem 0;cursor:pointer}
+.faq details p{padding:0 0 1.25rem 1.2rem}
+
+.last{background:var(--slip);padding:5rem 0}
+.last p{margin-top:1rem;font-size:1.2rem}
+.last .actions{margin-top:1.75rem}
+
+.foot{padding:2.5rem 0;color:var(--soft);font-size:1rem;display:flex;flex-wrap:wrap;gap:.75rem 2rem;justify-content:space-between}
+.foot a{margin-right:1.1rem;display:inline-block;padding:.35rem 0}
+
+@media (max-width:56rem){
+  .heroGrid,.two{grid-template-columns:minmax(0,1fr);gap:3rem}
+  .path{grid-template-columns:1fr;gap:2rem}
+  .block,.own{padding-block:4rem}
+  .faq{padding-bottom:4rem}
+  .hero{padding:1.5rem 0 4rem}
+  .pitch{padding-top:0}
+  .demo{max-width:32rem}
+}
+@media (max-width:30rem){
+  .topRow{min-height:4.5rem}
+  .lead{font-size:1.18rem}
+  .page .btn{display:block;text-align:center;width:100%}
+  .actions .btn{flex-basis:100%}
+  .demo{min-height:44rem}
+  .slip{padding:1.3rem 1.1rem 1.4rem}
+  .slip dl{grid-template-columns:1fr}
+  .slip dd{font-size:1.55rem}
+  .thread{margin-left:1rem}
+}
+@media (prefers-reduced-motion:reduce){.write{animation:none}}
+@media (max-width:22rem){.demo{min-height:48.5rem}}

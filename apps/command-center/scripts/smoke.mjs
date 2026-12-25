@@ -14,7 +14,7 @@ async function check(name, path, options, expectedStatus) {
 }
 
 // Public marketing and legal surface
-for (const path of ['/', '/pricing', '/start-trial', '/privacy', '/terms', '/sms-policy', '/signon']) {
+for (const path of ['/', '/pricing', '/start-trial', '/privacy', '/terms', '/sms-policy', '/signon', '/missed-call-text-back']) {
   await check(`page ${path}`, path, undefined, 200)
 }
 await check('robots.txt', '/robots.txt', undefined, 200)
