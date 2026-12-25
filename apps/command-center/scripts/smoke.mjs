@@ -37,6 +37,12 @@ await check(
   401,
 )
 await check(
+  'unsigned Twilio webhook is rejected',
+  '/api/webhook/twilio',
+  { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'CallSid=CA1' },
+  401,
+)
+await check(
   'unsigned Stripe webhook is rejected',
   '/api/webhooks/stripe',
   { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"id":"evt_test"}' },

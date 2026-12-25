@@ -65,6 +65,9 @@ Call forwarding was missing until December 25, 2026: the webhook heard missed ca
 now transfers each call to the forwarding number, texts on a miss or voicemail, and ends the call politely. Tested with
 simulated Telnyx events only. A real call is still needed: see `TELNYX-SETUP.md`.
 
+Twilio works as a backup carrier through `/api/webhook/twilio`, with the same lead and texting rules. Each number uses the
+webhook of the company it was bought from. Also tested with simulated events only: see `TWILIO-SETUP.md`.
+
 ## 2. Launch blockers that require credentials or a human
 
 These cannot be completed from code alone. Each one is a **blocker** for charging money.
