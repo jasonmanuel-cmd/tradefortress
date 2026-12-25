@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { PRIMARY_CTA } from '@/lib/trials'
 
 const NAV_LINKS = [
   { href: '/#trades', label: 'Who it serves' },
@@ -67,11 +68,11 @@ export default function PublicNav() {
           Sign in
         </Link>
         <Link
-          href="/start-trial"
+          href={PRIMARY_CTA.href}
           className="rounded-xl px-4 py-3 text-sm font-black"
           style={{ background: '#173F6B', color: '#FFFFFF' }}
         >
-          Start free trial
+          {PRIMARY_CTA.label}
         </Link>
       </div>
     </nav>

@@ -7,7 +7,7 @@ const source = (name: string) =>
 
 test('missed-call page leads with the Scorecard, not an unattended trial', () => {
   const page = source('page.tsx')
-  assert.match(page, /intake\?pkg=scorecard/)
+  assert.match(page, /href=\{SCORECARD\}/)
   assert.doesNotMatch(page, /start-trial/)
 })
 

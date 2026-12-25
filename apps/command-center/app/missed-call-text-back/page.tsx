@@ -1,6 +1,7 @@
 import localFont from 'next/font/local'
 import Link from 'next/link'
 import { getPlan } from '@/lib/plans'
+import { SCORECARD_URL as SCORECARD } from '@/lib/trials'
 import MissedCallDemo from './MissedCallDemo'
 import s from './page.module.css'
 
@@ -24,7 +25,6 @@ const hand = localFont({
 })
 
 const COAI = 'https://www.chaoticallyorganizedai.com'
-const SCORECARD = `${COAI}/intake?pkg=scorecard`
 const TEL = 'tel:+16616830228'
 
 const checks = [

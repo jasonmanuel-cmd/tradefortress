@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { SiteLogo } from './PublicNav'
+import { PRIMARY_CTA } from '@/lib/trials'
 
 const COLUMNS = [
   {
@@ -16,7 +17,7 @@ const COLUMNS = [
     title: 'Company',
     links: [
       { href: '/signon', label: 'Client sign in' },
-      { href: '/start-trial', label: 'Start a trial' },
+      PRIMARY_CTA,
       { href: 'mailto:support@coaibakersfield.com', label: 'Contact support' },
       { href: '/#faq', label: 'FAQ' },
     ],
