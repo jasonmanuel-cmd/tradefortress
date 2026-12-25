@@ -16,7 +16,7 @@ const RETENTION = [
   ['SMS delivery logs', 'Supabase (US)', 'Stored with the related lead record'],
   ['Billing records', 'Stripe + Supabase', 'Seven years where required for tax and accounting'],
   ['Web and performance logs', 'Vercel', 'Per Vercel retention settings'],
-  ['Call and message routing metadata', 'Telnyx', 'Per Telnyx retention policy'],
+  ['Call and message routing metadata', 'Telnyx or Twilio', "Per the provider's retention policy"],
 ]
 
 export default function PrivacyPage() {
@@ -100,7 +100,7 @@ export default function PrivacyPage() {
         </p>
         <ul className="mt-2 grid gap-2 pl-5" style={{ listStyleType: 'disc' }}>
           <li><strong>Supabase</strong> — encrypted Postgres database and authentication (hosted in the United States).</li>
-          <li><strong>Telnyx</strong> — call routing and SMS delivery.</li>
+          <li><strong>Telnyx or Twilio</strong> — call routing and SMS delivery.</li>
           <li><strong>Vercel</strong> — application hosting and anonymous performance analytics.</li>
           <li><strong>Stripe</strong> — subscription billing and payment processing.</li>
           <li><strong>Resend</strong> — transactional email delivery.</li>

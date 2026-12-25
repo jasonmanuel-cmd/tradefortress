@@ -196,7 +196,7 @@ function ClientsPanel() {
             <input placeholder="Owner name" value={owner} onChange={e => setOwner(e.target.value)} style={s.input} />
             <input placeholder="Email *" type="email" value={email} onChange={e => setEmail(e.target.value)} style={s.input} />
             <input placeholder="Password *" type="password" value={cpw} onChange={e => setPw(e.target.value)} style={s.input} />
-            <input placeholder="Tracking number (Telnyx)" value={phone} onChange={e => setPhone(e.target.value)} style={s.input} />
+            <input placeholder="Tracking number (Telnyx or Twilio)" value={phone} onChange={e => setPhone(e.target.value)} style={s.input} />
             <input placeholder="Forwarding number (their cell)" value={forward} onChange={e => setForward(e.target.value)} style={s.input} />
           </div>
           <textarea placeholder="Default SMS template (leave blank to skip)"
