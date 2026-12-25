@@ -48,6 +48,10 @@ If they require "Press 1", the call flow needs a small change before step 5.
 - Terms: `https://www.trademanfortress.site/terms`
 - Links, phone numbers, age-gated content, lending: No
 
+**Decide on the follow-up questions before you register.** These answers describe one text per missed call. The four-question
+conversation in `lib/intake.ts` (shown at `/demo`) sends up to six and is not connected to live texting. If it will be used,
+the description, samples and `/sms-policy` must say so first.
+
 Then assign the number to the approved campaign.
 
 **Each contractor needs their own brand, campaign and number.** One company's registration cannot cover texts sent in
