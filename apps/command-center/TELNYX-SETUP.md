@@ -32,6 +32,7 @@ If they require "Press 1", the call flow needs a small change before step 5.
 ## 4. Connect texts
 
 1. Create a **Messaging Profile**, United States only. Assign the number to it.
+   Set its inbound webhook URL to `https://www.trademanfortress.site/api/webhook/missed-call`, so replies reach the lead list.
 2. Keep Telnyx's STOP/HELP handling on. Set the HELP reply to include the support email.
 
 ## 5. Register with the carriers (Messaging > 10DLC)
@@ -48,9 +49,15 @@ If they require "Press 1", the call flow needs a small change before step 5.
 - Terms: `https://www.trademanfortress.site/terms`
 - Links, phone numbers, age-gated content, lending: No
 
-**Decide on the follow-up questions before you register.** These answers describe one text per missed call. The four-question
-conversation in `lib/intake.ts` (shown at `/demo`) sends up to six and is not connected to live texting. If it will be used,
-the description, samples and `/sms-policy` must say so first.
+**Decide on the follow-up questions before you register.** The answers above describe one text per missed call. The
+four-question conversation (shown at `/demo`) sends up to six and is off for every number. To use it, register these instead:
+
+- Description: `Sends a text to a person who called the business and was not answered. If the person replies, asks up to four short questions (what they need, where, how soon, name and best time) so the business can call back prepared. At most six messages. No marketing.`
+- How people opt in: the same, but replace "receives one text about that call" with "receives a text about that call and, if they reply, up to four short questions"
+- Samples: the opening text, `Got it. What city or zip code is the job in?` and the closing text, copied from `/demo`
+
+After approval, turn it on per client: `/admin` > Clients > **Ask follow-up questions**. Replies are saved to the lead either way.
+Needs the `0002_text_replies.sql` migration (`npm run db:migrate`).
 
 Then assign the number to the approved campaign.
 

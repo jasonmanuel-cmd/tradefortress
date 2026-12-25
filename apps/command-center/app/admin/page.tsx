@@ -55,6 +55,7 @@ type Tab = typeof TABS[number]
 interface ClientTelephony {
   id: string; provisioned_phone_number: string
   forwarding_phone_number: string; is_active: boolean; receptionist_mode?: ReceptionistMode
+  ask_questions?: boolean
 }
 interface ClientRecord {
   id: string; business_name: string; owner_name: string | null
@@ -254,6 +255,16 @@ function ClientsPanel() {
                       aria-label={`Receptionist mode for ${c.business_name}`} style={{ ...s.select, marginTop: '6px', maxWidth: '100%', fontSize: '11px' }}>
                       {RECEPTIONIST_MODES.map(value => <option key={value} value={value}>{RECEPTIONIST_LABELS[value]}</option>)}
                     </select>}
+                    {typeof c.telephony[0]?.ask_questions === 'boolean' && (
+                      <label style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '6px', fontSize: '12px', color: C.muted, cursor: 'pointer' }}>
+                        <input type="checkbox" checked={c.telephony[0].ask_questions}
+                          onChange={e => {
+                            if (e.target.checked && !confirm(`Turn on follow-up questions for ${c.business_name}? Only do this once the carrier has approved texts that ask questions.`)) return
+                            handleUpdate(c.id, { ask_questions: e.target.checked ? 'on' : 'off' })
+                          }} />
+                        Ask follow-up questions
+                      </label>
+                    )}
                   </td>
                   <td style={{ padding: '14px 12px', color: C.muted, fontSize: '12px' }}>{c.email}</td>
                   <td style={{ padding: '14px 12px', textAlign: 'center' }}>

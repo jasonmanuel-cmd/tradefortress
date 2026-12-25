@@ -16,7 +16,7 @@ npm run db:migrate
 | `SIGNALWIRE_PROJECT_ID` | The project ID, also used for SMS API authentication. |
 | `SIGNALWIRE_SPACE_URL` | Your HTTPS SignalWire Space hostname, e.g. `your-space.signalwire.com`. |
 | `SIGNALWIRE_API_TOKEN` | API token with Messaging permission. Required for outbound SMS, not for signature verification. |
-| `SIGNALWIRE_WEBHOOK_ORIGIN` | Optional public HTTPS origin; defaults to `NEXT_PUBLIC_APP_URL`. Use the exact public host configured in SignalWire. Do not include a path or trailing slash. |
+| `SIGNALWIRE_WEBHOOK_ORIGIN` | Public HTTPS origin. Set it to `https://www.trademanfortress.site`. If unset it falls back to `NEXT_PUBLIC_APP_URL`, then to that address; if it does not match the host SignalWire calls, every webhook is rejected. Use the exact public host configured in SignalWire. Do not include a path or trailing slash. |
 | `SIGNALWIRE_AI_MODEL` | Optional; defaults to `gpt-4o-mini`. |
 | `SIGNALWIRE_AI_VOICE` | Optional; defaults to `elevenlabs.rachel`, with `openai.alloy` as fallback. |
 
@@ -26,7 +26,7 @@ Never put these values in a `NEXT_PUBLIC_` variable or commit them. The route re
 
 1. Buy or port a US number with calling and messaging enabled. For US 10DLC, complete brand/campaign registration and assign the number; toll-free numbers require verification. The free trial has messaging restrictions.
 2. Set the number's **calling SWML handler** to an external HTTPS URL: `https://<your-public-host>/api/webhook/signalwire` (POST).
-3. Set the number's **messaging SWML handler** to the same URL (POST). The handler distinguishes inbound calls from inbound messages. It handles STOP/START/HELP and ignores ordinary inbound texts; it does not run AI SMS conversations.
+3. Set the number's **messaging SWML handler** to the same URL (POST). The handler distinguishes inbound calls from inbound messages. It handles STOP/START/HELP and saves every other text to the caller's lead. With follow-up questions turned on for the number (Admin), it asks the same four fixed questions as Telnyx and Twilio. No AI writes texts.
 4. Provision the tracking number and owner forwarding number in Trade Fortress admin. Both must be different US numbers. Existing Telnyx/Twilio numbers can stay on their current webhooks.
 
 ## 3. Choose call handling
@@ -37,7 +37,7 @@ In Admin or CRM Settings, select a mode. Existing numbers default to `off`.
 | --- | --- |
 | `off` | Ring the owner for 20 seconds. If unavailable, play the fixed goodbye and send one missed-call text when eligible. |
 | `after_miss` | Ring the owner first. If unavailable, start the AI receptionist, collect job/area/timing/contact, and send one missed-call text when eligible. Recommended default for tradespeople. |
-| `first` | AI answers first, can transfer when the caller asks for a person, and records structured CRM details. If no person is reached, a missed-call text can be sent once when the AI call ends or the transfer fails. |
+| `first` | AI answers first, can transfer when the caller asks for a person, and records structured CRM details. If no person is reached, one text is sent when the AI call ends (it thanks the caller, and does not say the call was missed) or when the transfer fails. |
 
 The owner receives a private B-leg prompt: press `1` to accept. A voicemail or a pickup without confirmation is not treated as a human answer. The owner can decline or ignore it; the caller then gets AI fallback (when enabled) or the fixed goodbye. The confirmation and branch are based on SignalWire's documented `connect.confirm`, `prompt`, and `switch` behavior; confirm end-to-end voicemail behavior on real phones before customer rollout.
 
@@ -47,9 +47,10 @@ The AI identifies itself as automated, collects useful facts, can save a callbac
 
 - One lead and one SMS attempt per SignalWire call, using the call ID as an idempotency key.
 - A repeat caller to the same business is suppressed for 12 hours after a sent or in-flight text.
-- The application also enforces the published maximum of four sent missed-call replies per 30 days per business/number.
-- STOP/STOPALL/UNSUBSCRIBE/CANCEL/END/QUIT suppress future automatic texts for that business and number. START/UNSTOP opts back in; HELP/INFO returns support information. Standard opt-out confirmations are sent in response to the keyword.
-- The SMS status in the CRM means the API accepted the send, not that the handset delivered it. Failed sends are recorded and not automatically retried, to avoid duplicate texts after an ambiguous network failure.
+- The application also stops at four missed-call texts per 30 days per business/number.
+- SignalWire does not manage opt-outs. STOP/STOPALL/STOP ALL/UNSUBSCRIBE/CANCEL/END/QUIT/REVOKE/OPT OUT suppress future automatic texts for that business and number. START/UNSTOP opts back in; HELP/INFO returns support information. Standard opt-out confirmations are sent in response to the keyword.
+- The SMS status in the CRM means the API accepted the send, not that the handset delivered it. Failed sends are recorded and not automatically retried, to avoid duplicate texts after an ambiguous network failure. A send cut off by a server crash can be claimed again after two minutes if another event for that call arrives, and no longer blocks the next call's text.
+- Texts are sent after the call has been answered with instructions, so a slow send never leaves the caller in silence.
 - Automatic SMS goes only to a valid US caller ID from the original call. A manually supplied callback number is stored for the owner, not automatically texted.
 
 ## 5. Test before rollout
@@ -60,7 +61,8 @@ Use a test tenant and a number you control. Verify:
 - Owner does not answer, is busy, or voicemail answers: caller gets fallback and one text; duplicate/retried events do not send another.
 - AI after miss: job, city/ZIP, timing, callback request, and summary appear in the CRM.
 - AI first: transfer when requested; if unavailable, AI resumes without offering a second transfer and one text is sent.
-- STOP suppresses future texts; START restores them; HELP responds; ordinary inbound texts do not trigger AI.
+- STOP suppresses future texts; START restores them; HELP responds; ordinary inbound texts appear on the lead and do not trigger AI.
+- SignalWire's free trial only texts your verified phone and does not run the messaging handler, so STOP/START/HELP need a paid, registered number.
 - Invalid/missing signatures return 401; wrong project/call IDs are rejected; account suspension suppresses AI and SMS but still permits owner forwarding.
 - Check `/api/health` for `signalwire_voice` and `signalwire_messaging`; these report configuration only, not live call or SMS success.
 

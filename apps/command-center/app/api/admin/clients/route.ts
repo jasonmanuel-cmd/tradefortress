@@ -68,10 +68,27 @@ export async function PATCH(req: NextRequest) {
   let body: Record<string, unknown>
   try { body = await req.json() } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
 
-  const { id, status, plan_tier, monthly_fee, payment_status, receptionist_mode } = body as Record<string, string | undefined>
+  const { id, status, plan_tier, monthly_fee, payment_status, ask_questions, receptionist_mode } = body as Record<string, string | undefined>
 
   if (!id || typeof id !== 'string') {
     return NextResponse.json({ error: 'Client id required' }, { status: 400 })
+  }
+
+  // Lives on the phone number, not the client.
+  if (ask_questions !== undefined) {
+    const setting = oneOf(ask_questions, ['on', 'off'] as const)
+    if (!setting) return NextResponse.json({ error: 'Invalid follow-up question setting' }, { status: 422 })
+    const { data: numbers, error } = await db
+      .from('telephony_config')
+      .update({ ask_questions: setting === 'on' })
+      .eq('client_id', id)
+      .select('id')
+    if (error) {
+      console.error('Follow-up question setting failed:', error.message)
+      return NextResponse.json({ error: 'Could not change the follow-up questions.' }, { status: 500 })
+    }
+    if (!numbers?.length) return NextResponse.json({ error: 'This client has no phone number yet.' }, { status: 404 })
+    return NextResponse.json({ ok: true })
   }
 
   const updates: Record<string, unknown> = {}
@@ -227,7 +244,7 @@ export async function POST(req: NextRequest) {
       client_id: userId,
       provisioned_phone_number: trackingNumber,
       forwarding_phone_number: forwardingNumber,
-      receptionist_mode: mode,
+      ...(mode === 'off' ? {} : { receptionist_mode: mode }),
       is_active: true,
     })
 

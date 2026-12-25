@@ -1,11 +1,14 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { getPool } from '@/lib/db'
-import { RECEPTIONIST_FALLBACK_GREETING, receptionistDetails, receptionistMode } from '@/lib/receptionist'
+import { requireDb } from '@/lib/db-admin'
+import { RECEPTIONIST_FALLBACK_GREETING, receptionistMode, type receptionistDetails } from '@/lib/receptionist'
 import { SignalWireReceptionist, postgresSignalWireStore } from '@/lib/signalwire-receptionist'
+import { signalwireThread } from '@/lib/signalwire-thread'
+import { handleReply } from '@/lib/text-replies'
 import {
-  SIGNALWIRE_PATH, SIGNALWIRE_STEPS, aiSwml, callFromEvent, callId, goodbyeSwml, hangupSwml, inboundCall, missedCause,
-  object, postDetails, ringOwnerSwml, sendSignalWireSms, signalwireCredentials, signalwireOrigin, signalwireRequestUrl,
-  smsKeyword, smsReply, swml, verifySignalWireSignature, type SignalWireStep,
+  SIGNALWIRE_PATH, SIGNALWIRE_STEPS, aiSwml, callFromEvent, callId, goodbyeSwml, hangupSwml, inboundCall, inboundText, missedCause,
+  object, ownerLegMissed, postDetails, ringOwnerSwml, sendSignalWireSms, signalwireCredentials, signalwireOrigin, signalwireRequestUrl,
+  smsKeyword, smsReply, swml, toolDetails, verifySignalWireSignature, type SignalWireStep,
 } from '@/lib/signalwire'
 import { cleanText, normalizeUsPhone, oneOf } from '@/lib/validation'
 
@@ -28,8 +31,10 @@ function eventCallMatches(body: Record<string, unknown>, id: string, step: Signa
   if (step === 'status') {
     const params = object(body.params)
     if (body.event_type === 'calling.call.state') {
+      // This is the owner's leg. Its own id is new to us and the parent is not
+      // always sent. The call id in the URL is covered by the signature.
       const parent = callId(object(params.parent).call_id)
-      return parent ? parent === id : callId(params.call_id) === id
+      return parent ? parent === id : Boolean(callId(params.call_id))
     }
     return callId(params.call_id) === id
   }
@@ -60,7 +65,13 @@ export async function POST(req: NextRequest) {
 
   const pool = getPool()
   if (!pool) return error('Webhook service not configured.', 503)
-  const service = new SignalWireReceptionist(postgresSignalWireStore(pool), signalwireCredentials() ? sendSignalWireSms : null)
+  const send = signalwireCredentials() ? sendSignalWireSms : null
+  const service = new SignalWireReceptionist(postgresSignalWireStore(pool), send, {
+    thread: signalwireThread,
+    later: async (job) => {
+      after(() => job().catch((err) => console.error('SignalWire text failed:', err instanceof Error ? err.message : 'unknown error')))
+    },
+  })
   const stepParam = req.nextUrl.searchParams.get('step')
   const step = stepParam === null ? null : oneOf(stepParam, SIGNALWIRE_STEPS)
   if (stepParam !== null && !step) return error('Unknown webhook step.', 400)
@@ -71,27 +82,30 @@ export async function POST(req: NextRequest) {
   try {
     // Messaging is separate from calling in SignalWire; this same signed route handles both.
     if (!step && body.message) {
-      const message = object(body.message)
-      if (message.type && !['sms', 'mms'].includes(String(message.type).toLowerCase())) return json(swml())
-      const tracking = normalizeUsPhone(message.to)
-      const from = normalizeUsPhone(message.from)
-      if (!tracking || !from) return json(swml())
-      const config = await service.config(tracking)
-      if (!config) return json(swml())
-      const keyword = smsKeyword(message.body)
+      const message = inboundText(body.message)
+      const config = message && await service.config(message.to)
+      if (!message || !config) return json(swml())
+      const { from } = message
+      const keyword = smsKeyword(message.text)
+      // The opt-out list is saved first. The owner's copy must not block it.
+      const saveForOwner = () => handleReply(requireDb(), message, send).catch((err) =>
+        console.error('SignalWire text was not saved:', err instanceof Error ? err.message : 'unknown error'))
       const business = cleanText(config.business_name, 60) || 'this business'
       if (keyword === 'stop') {
         await service.setOptOut(config.client_id, from, true)
+        await saveForOwner()
         return json(smsReply(`You opted out of texts from ${business}. No more messages will be sent. Reply START to opt back in.`))
       }
       if (keyword === 'start') {
         await service.setOptOut(config.client_id, from, false)
+        await saveForOwner()
         return json(smsReply(`You opted back in to texts from ${business}. Reply STOP to opt out.`))
       }
       if (keyword === 'help') {
         const support = cleanText(process.env.NEXT_PUBLIC_SUPPORT_EMAIL, 120) || 'support@coaibakersfield.com'
         return json(smsReply(`Trade Fortress for ${business}: For help email ${support}. Reply STOP to opt out.`))
       }
+      await handleReply(requireDb(), message, send)
       return json(swml())
     }
 
@@ -171,13 +185,10 @@ export async function POST(req: NextRequest) {
     if (step === 'status') {
       const params = object(body.params)
       if (body.event_type === 'calling.call.connect') {
-        if (params.connect_state === 'connected') await service.change(id, { type: 'owner-answered' })
+        // 'connected' may only mean a voicemail picked up. Pressing 1 is what counts.
         if (params.connect_state === 'failed') await service.missed(id, missedCause(params.failed_reason))
-      } else if (body.event_type === 'calling.call.state' && params.call_state === 'ended') {
-        const reason = cleanText(params.end_reason, 50).toLowerCase()
-        if (['noanswer', 'busy', 'decline', 'notfound', 'error', 'cancel', 'abandoned'].includes(reason) || reason === 'hangup' && params.end_source === 'inbound') {
-          await service.missed(id, missedCause(reason))
-        }
+      } else if (body.event_type === 'calling.call.state' && ownerLegMissed(params)) {
+        await service.missed(id, missedCause(params.end_reason))
       }
       return json({ ok: true })
     }
@@ -203,7 +214,7 @@ export async function POST(req: NextRequest) {
     if (step === 'tool') {
       const name = body.function
       if (name === 'save_lead' || name === 'request_callback') {
-        const details = receptionistDetails(body.argument)
+        const details = toolDetails(body.argument)
         if (name === 'request_callback') details.callback_requested = true
         await service.change(id, { type: 'ai-details', details })
         return json({ response: Object.keys(details).length ? 'The details were saved for the owner. Do not claim a text was sent.' : 'No useful details were provided yet. Ask one short question.' })
@@ -228,7 +239,8 @@ export async function POST(req: NextRequest) {
     return json({ ok: true })
   } catch (err) {
     console.error('SignalWire webhook error:', err instanceof Error ? err.message : 'unknown error')
-    if (!step && body.call) return json(goodbyeSwml())
+    // Someone is on the line. They get a proper ending, not silence.
+    if (!step && body.call || step === 'missed' || step === 'connected' || step === 'transfer') return json(goodbyeSwml())
     return error('Internal error.', 500)
   }
 }

@@ -17,6 +17,9 @@ Open the number's settings. Under Voice, "A call comes in":
 
 - Webhook, HTTP **POST**: `https://www.trademanfortress.site/api/webhook/twilio`
 
+Under Messaging, "A message comes in": the same address, also HTTP **POST**. This is how replies reach the lead list.
+If the number is in a Messaging Service, set the service to **Defer to sender's webhook**.
+
 Use the address exactly, including `www`. Nothing else needs a webhook.
 
 ## 3. Add the keys in Vercel

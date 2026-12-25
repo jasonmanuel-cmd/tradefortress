@@ -69,6 +69,14 @@ export type TextTemplate = {
   updated_at: string
 }
 
+export type LeadTexts = {
+  status: 'asking' | 'done' | 'stopped'
+  answers: { job?: string; area?: string; when?: string; contact?: string }
+  for_owner: string[]
+  urgent: boolean
+  messages?: { id: string; direction: 'in' | 'out'; body: string; sent_ok: boolean; created_at: string }[]
+}
+
 export type LeadLog = {
   id: string
   client_id: string
@@ -83,4 +91,5 @@ export type LeadLog = {
   called_back_at: string | null
   timestamp: string
   updated_at: string | null
+  texts?: LeadTexts | null
 }

@@ -1,5 +1,5 @@
 import { REPEAT_TEXT_WINDOW_HOURS } from './missed-call.ts'
-import { signalwireSmsBody } from './signalwire.ts'
+import { aiAnsweredSms, signalwireSmsBody } from './signalwire.ts'
 import { hasReceptionistDetails, mergeReceptionistDetails, receptionistDetails, receptionistMode, type ReceptionistDetails, type ReceptionistMode } from './receptionist.ts'
 import { normalizeUsPhone } from './validation.ts'
 
@@ -16,7 +16,7 @@ export type CallState = {
 export type CallPatch = Partial<Pick<CallState, 'owner_attempted' | 'owner_answered' | 'transfer_requested' | 'ai_started' | 'ai_finished' | 'missed' | 'cause' | 'details'>>
 export type CallChange = (call: CallState) => CallPatch
 export type SmsClaim = 'send' | 'sent' | 'sending' | 'answered' | 'not_missed' | 'suspended' | 'no_number' | 'opted_out' | 'not_configured' | 'recent' | 'limit' | 'failed'
-export type SmsStatus = 'sending' | 'sent' | 'failed' | 'skipped_answered' | 'skipped_suspended' | 'skipped_no_number' | 'skipped_opt_out' | 'skipped_recent' | 'skipped_limit' | 'not_configured'
+export type SmsStatus = 'sending' | 'sent' | 'failed' | 'skipped_answered' | 'skipped_suspended' | 'skipped_no_number' | 'skipped_opted_out' | 'skipped_recent' | 'skipped_limit' | 'not_configured'
 
 export type SignalWireStore = {
   config(tracking: string): Promise<SignalWireConfig | null>
@@ -29,6 +29,18 @@ export type SignalWireStore = {
   setSms(id: string, status: 'sent' | 'failed'): Promise<void>
   setOptOut(client: string, phone: string, optedOut: boolean): Promise<void>
 }
+
+/**
+ * Ties the outgoing text to the lead's conversation. May swap in the first
+ * follow-up question, and records the text once it has gone out.
+ */
+export type TextThread = (call: CallState, text: string, business: string) => Promise<{ text: string; sent(ok: boolean): Promise<void> }>
+
+/** Texting can take seconds. The caller on the line must not wait for it. */
+export type RunLater = (job: () => Promise<unknown>) => Promise<void>
+
+/** A send still unfinished after this long died with its server. */
+const STUCK_SEND = "interval '2 minutes'"
 
 export type CallAction =
   | { type: 'owner-attempt' }
@@ -77,9 +89,17 @@ export function shouldCreateLead(call: CallState): boolean {
 export class SignalWireReceptionist {
   private readonly store: SignalWireStore
   private readonly send: ((from: string, to: string, text: string) => Promise<boolean>) | null
-  constructor(store: SignalWireStore, send: ((from: string, to: string, text: string) => Promise<boolean>) | null) {
+  private readonly later: RunLater
+  private readonly thread: TextThread | null
+  constructor(
+    store: SignalWireStore,
+    send: ((from: string, to: string, text: string) => Promise<boolean>) | null,
+    options: { later?: RunLater; thread?: TextThread } = {},
+  ) {
     this.store = store
     this.send = send
+    this.later = options.later ?? (async (job) => { await job() })
+    this.thread = options.thread ?? null
   }
 
   config(tracking: string) { return this.store.config(tracking) }
@@ -94,13 +114,13 @@ export class SignalWireReceptionist {
 
   async missed(id: string, cause: string): Promise<CallState | null> {
     const call = await this.change(id, { type: 'missed', cause })
-    if (call) await this.text(call)
+    if (call) await this.later(() => this.text(call))
     return call
   }
 
   async finished(id: string, details: ReceptionistDetails): Promise<CallState | null> {
     const call = await this.change(id, { type: 'ai-finish', details })
-    if (call) await this.text(call)
+    if (call) await this.later(() => this.text(call))
     return call
   }
 
@@ -111,8 +131,14 @@ export class SignalWireReceptionist {
     let sent = false
     try {
       const template = await this.store.template(call.client_id)
-      const body = signalwireSmsBody(template.body, template.business)
-      sent = await this.send(call.tracking_number, call.caller_phone, body)
+      // The AI took this call from start to finish, so it was not missed.
+      const body = call.cause === 'ai_unanswered' ? aiAnsweredSms(template.business) : signalwireSmsBody(template.body, template.business)
+      const thread = await this.thread?.(call, body, template.business).catch((err) => {
+        console.error('Text conversation was not saved:', err instanceof Error ? err.message : 'unknown error')
+        return null
+      })
+      sent = await this.send(call.tracking_number, call.caller_phone, thread?.text ?? body)
+      await thread?.sent(sent).catch((err) => console.error('Text was not saved:', err instanceof Error ? err.message : 'unknown error'))
     } catch (err) {
       console.error('SignalWire missed-call text failed:', err instanceof Error ? err.message : 'unknown error')
     }
@@ -137,7 +163,7 @@ function rowCall(row: Record<string, any>): CallState {
 }
 
 const SMS_STATUS: Partial<Record<SmsClaim, SmsStatus>> = {
-  answered: 'skipped_answered', suspended: 'skipped_suspended', no_number: 'skipped_no_number', opted_out: 'skipped_opt_out',
+  answered: 'skipped_answered', suspended: 'skipped_suspended', no_number: 'skipped_no_number', opted_out: 'skipped_opted_out',
   not_configured: 'not_configured', recent: 'skipped_recent', limit: 'skipped_limit',
 }
 
@@ -202,7 +228,7 @@ export function postgresSignalWireStore(pool: SqlPool): SignalWireStore {
       const details = call.details
       await pool.query(`
         INSERT INTO lead_logs(client_id,customer_phone,call_status,sms_sent_status,status,timestamp,telnyx_event_id,contact_name,ai_handled,ai_details)
-        VALUES ($1,$2,$3,CASE WHEN $3='owner_answered' THEN 'skipped_answered' ELSE 'pending' END,'new',now(),$4,$5,$6,$7::jsonb)
+        VALUES ($1,$2,$3::text,CASE WHEN $3::text='owner_answered' THEN 'skipped_answered' ELSE 'pending' END,'new',now(),$4,$5,$6,$7::jsonb)
         ON CONFLICT (telnyx_event_id) WHERE telnyx_event_id IS NOT NULL DO UPDATE SET
           call_status=CASE WHEN EXCLUDED.call_status='ai_handled' AND lead_logs.call_status NOT IN ('ai_handled','pending') THEN lead_logs.call_status ELSE EXCLUDED.call_status END,
           sms_sent_status=CASE WHEN EXCLUDED.call_status='owner_answered' AND lead_logs.sms_sent_status='pending' THEN 'skipped_answered' ELSE lead_logs.sms_sent_status END,
@@ -220,21 +246,22 @@ export function postgresSignalWireStore(pool: SqlPool): SignalWireStore {
     },
     async claimSms(call, ready) {
       return transaction(pool, async (client) => {
-        const { rows } = await client.query('SELECT * FROM receptionist_calls WHERE call_id=$1 FOR UPDATE', [call.call_id])
+        const { rows } = await client.query(`SELECT *, sms_claimed_at < now() - ${STUCK_SEND} AS stuck FROM receptionist_calls WHERE call_id=$1 FOR UPDATE`, [call.call_id])
         if (!rows[0]) return 'not_missed'
         const current = rowCall(rows[0])
         if (current.owner_answered) return 'answered'
         if (!current.missed) return 'not_missed'
         if (current.sms_status === 'sent') return 'sent'
-        if (current.sms_status === 'sending') return 'sending'
+        const stuck = current.sms_status === 'sending' && rows[0].stuck === true
+        if (current.sms_status === 'sending' && !stuck) return 'sending'
         if (current.sms_status === 'failed') return 'failed'
         if (current.sms_status === 'skipped_recent') return 'recent'
         if (current.sms_status === 'skipped_limit') return 'limit'
-        if (current.sms_status === 'skipped_opt_out') return 'opted_out'
+        if (current.sms_status === 'skipped_opted_out') return 'opted_out'
         if (current.sms_status === 'skipped_suspended') return 'suspended'
         if (current.sms_status === 'skipped_no_number') return 'no_number'
         if (current.sms_status === 'not_configured') return 'not_configured'
-        if (current.sms_status !== 'pending') return 'not_missed'
+        if (current.sms_status !== 'pending' && !stuck) return 'not_missed'
         const set = async (status: SmsStatus) => {
           await client.query('UPDATE receptionist_calls SET sms_status=$2, updated_at=now() WHERE call_id=$1', [current.call_id, status])
           await setLeadSms(client, current, status)
@@ -246,11 +273,18 @@ export function postgresSignalWireStore(pool: SqlPool): SignalWireStore {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`sms:${current.client_id}:${current.caller_phone}`])
         const optOut = await client.query('SELECT 1 FROM sms_opt_outs WHERE client_id=$1 AND phone=$2', [current.client_id, current.caller_phone])
         if (optOut.rows.length) return finish('opted_out')
+        // A STOP sent while this number was with another carrier still counts.
+        const thread = await client.query(`
+          SELECT state->>'status' AS status FROM text_conversations
+          WHERE tracking_number=$1 AND customer_phone=$2 ORDER BY created_at DESC LIMIT 1`, [current.tracking_number, current.caller_phone])
+        if (thread.rows[0]?.status === 'stopped') return finish('opted_out')
         if (!ready) return finish('not_configured')
         const { rows: counts } = await client.query(`
-          SELECT COUNT(*) FILTER (WHERE sms_sent_status IN ('sent','sending') AND timestamp >= now() - ($3 * interval '1 hour')) AS recent,
+          SELECT COUNT(*) FILTER (WHERE timestamp >= now() - ($3 * interval '1 hour')
+                   AND (sms_sent_status='sent' OR sms_sent_status='sending' AND updated_at >= now() - ${STUCK_SEND})) AS recent,
                  COUNT(*) FILTER (WHERE sms_sent_status='sent' AND timestamp >= now() - interval '30 days') AS monthly
-          FROM lead_logs WHERE client_id=$1 AND customer_phone=$2`, [current.client_id, current.caller_phone, REPEAT_TEXT_WINDOW_HOURS])
+          FROM lead_logs WHERE client_id=$1 AND customer_phone=$2 AND telnyx_event_id IS DISTINCT FROM $4`,
+        [current.client_id, current.caller_phone, REPEAT_TEXT_WINDOW_HOURS, `signalwire:${current.call_id}`])
         if (Number(counts[0]?.recent || 0) > 0) return finish('recent')
         if (Number(counts[0]?.monthly || 0) >= 4) return finish('limit')
         await client.query('UPDATE receptionist_calls SET sms_status=$2, sms_claimed_at=now(), updated_at=now() WHERE call_id=$1', [current.call_id, 'sending'])

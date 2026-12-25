@@ -31,6 +31,7 @@ export default function CrmSettings() {
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState<{ provisioned?: string; forwarding?: string }>({})
   const [smsBody, setSmsBody] = useState('')
+  const [asking, setAsking] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
@@ -56,6 +57,7 @@ export default function CrmSettings() {
     })
     setSmsBody(data.template?.sms_body ?? '')
     setMode(receptionistMode(data.telephony?.receptionist_mode))
+    setAsking(data.telephony?.ask_questions === true)
     setLoading(false)
   }, [router])
 
@@ -176,7 +178,9 @@ export default function CrmSettings() {
         <div style={{ ...PANEL, marginBottom: '16px' }}>
           <h2 style={{ margin: '0 0 16px', fontSize: '15px', fontWeight: 600, color: COLORS.cyan }}>Auto-Reply SMS Template</h2>
           <p style={{ fontSize: '13px', color: COLORS.muted, margin: '0 0 12px' }}>
-            This message is sent automatically when you miss a call.
+            {asking && mode === 'off'
+              ? 'Follow-up questions are on for your number, so callers get the four questions instead of this message.'
+              : 'This message is sent automatically when you miss a call.'}
           </p>
           <textarea value={smsBody} onChange={e => setSmsBody(e.target.value)}
             style={{ ...INPUT, minHeight: '100px', resize: 'vertical' }} />

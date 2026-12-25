@@ -51,10 +51,11 @@ export default function PrivacyPage() {
             timing, callback preferences, and a short summary supplied during the call.
           </li>
           <li>
-            <strong>Message content:</strong> the SMS templates you configure and the delivery status
-            of messages sent to callers. Trade Fortress does not record or store call audio or full
-            transcripts. When AI reception is enabled, SignalWire processes live speech to provide it;
-            provider processing and retention are governed by its policies.
+            <strong>Message content:</strong> the SMS templates you configure, the texts exchanged
+            between callers and your business number, and the delivery status of messages sent to
+            callers. Trade Fortress does not record or store call audio or full call transcripts. When
+            AI reception is enabled, SignalWire processes live speech to provide it; provider
+            processing and retention are governed by its policies.
           </li>
           <li>
             <strong>Job and document records:</strong> customers, jobs, permits, proposals, material

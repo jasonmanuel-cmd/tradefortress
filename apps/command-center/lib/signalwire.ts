@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { GOODBYE_MESSAGE, RING_SECONDS, defaultMissedCallSms } from './missed-call.ts'
+import { carrierKeyword } from './intake.ts'
+import { GOODBYE_MESSAGE, RING_SECONDS, defaultMissedCallSms, withPhotoNote, type IncomingText } from './missed-call.ts'
 import { RECEPTIONIST_GREETING, receptionistDetails, receptionistPrompt, type ReceptionistDetails } from './receptionist.ts'
+import { PUBLIC_SITE_URL } from './site.ts'
 import { cleanMultiline, cleanText, normalizeUsPhone } from './validation.ts'
 
 export const SIGNALWIRE_PATH = '/api/webhook/signalwire'
@@ -35,7 +37,7 @@ export function callFromEvent(value: unknown): string | null {
 }
 
 export function signalwireOrigin(env: NodeJS.ProcessEnv = process.env): string {
-  const raw = (env.SIGNALWIRE_WEBHOOK_ORIGIN || env.NEXT_PUBLIC_APP_URL || 'https://leadshield.live').trim()
+  const raw = (env.SIGNALWIRE_WEBHOOK_ORIGIN || env.NEXT_PUBLIC_APP_URL || PUBLIC_SITE_URL).trim()
   return raw.replace(/\/+$/, '')
 }
 
@@ -82,8 +84,26 @@ export function missedCause(value: unknown): string {
   return mapping[cause] || 'no_answer'
 }
 
+/** How long the owner has to hear the prompt and press 1. */
+export const CONFIRM_SECONDS = 20
+
+/**
+ * Whether a finished owner leg means nobody took the call. A pickup that ends
+ * within the confirmation window never got connected. A longer one may have
+ * been a real conversation, so it is left alone.
+ */
+export function ownerLegMissed(params: Record<string, unknown>): boolean {
+  if (params.call_state !== 'ended') return false
+  const reason = cleanText(params.end_reason, 50).toLowerCase()
+  if (['noanswer', 'busy', 'decline', 'notfound', 'error', 'cancel', 'abandoned'].includes(reason)) return true
+  if (reason !== 'hangup' || params.end_source !== 'inbound') return false
+  const answered = Number(params.answer_time) || 0
+  const ended = Number(params.end_time) || 0
+  return !answered || !ended || ended - answered <= CONFIRM_SECONDS * 1000
+}
+
 export function ownerConfirm(businessName: string, statusUrl?: string): SwmlMethod[] {
-  const business = cleanText(businessName, 100) || 'your business'
+  const business = cleanText(businessName, 60) || 'your business'
   return [
     { prompt: { play: `say:This is Trade Fortress. A caller is waiting for ${business}. Press 1 to connect.`, max_digits: 1, digit_timeout: 6, initial_timeout: 6, say_language: 'en-US', ...(statusUrl ? { status_url: statusUrl } : {}) } },
     { switch: { variable: 'prompt_value', case: { '1': [{ set: { owner_confirmed: true } }] }, default: [{ hangup: { reason: 'decline' } }] } },
@@ -97,7 +117,7 @@ export function ringOwnerSwml(options: { origin: string; id: string; owner: stri
       to: options.owner,
       from: options.tracking,
       timeout: RING_SECONDS,
-      confirm_timeout: 15,
+      confirm_timeout: CONFIRM_SECONDS,
       confirm: ownerConfirm(options.business, signalwireUrl(options.origin, 'prompt', options.id)),
       status_url: signalwireUrl(options.origin, 'status', options.id),
       call_state_url: signalwireUrl(options.origin, 'status', options.id),
@@ -166,7 +186,26 @@ export function aiSwml(options: {
   ])
 }
 
-export function postDetails(value: unknown): ReceptionistDetails {
+/**
+ * SignalWire wraps what the AI said as { parsed: [{...}], raw: '...' }, both for
+ * tool arguments and for the post-call summary.
+ */
+function unwrapAi(value: unknown): unknown {
+  const wrapped = object(value)
+  if (!Array.isArray(wrapped.parsed) && typeof wrapped.raw !== 'string') return value
+  const parsed = Array.isArray(wrapped.parsed) ? wrapped.parsed.map(object).filter((o) => Object.keys(o).length) : []
+  return parsed.length ? Object.assign({}, ...parsed) : wrapped.raw
+}
+
+/** Details the AI passed to one of our tools. Prose is not a detail. */
+export function toolDetails(value: unknown): ReceptionistDetails {
+  const args = unwrapAi(value)
+  if (typeof args !== 'string') return receptionistDetails(args)
+  try { return receptionistDetails(JSON.parse(args)) } catch { return {} }
+}
+
+export function postDetails(input: unknown): ReceptionistDetails {
+  let value = unwrapAi(input)
   if (typeof value === 'string') {
     const stripped = value.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '')
     try { value = JSON.parse(stripped) } catch { const summary = cleanText(stripped, 1000); return summary ? { summary } : {} }
@@ -181,13 +220,27 @@ export function signalwireSmsBody(template: unknown, business: string): string {
   return `${custom.slice(0, 960).trim()} Reply STOP to opt out.`
 }
 
+/** Sent when the AI took the call, so nothing says we missed it. */
+export function aiAnsweredSms(business: string): string {
+  const name = cleanText(business, 60)
+  return `${name ? `Hi, this is ${name}. ` : ''}Thanks for calling! We'll call you back shortly. Reply STOP to opt out.`
+}
+
+/** SignalWire leaves opt-outs to us, so this uses the same words as every other carrier. */
 export function smsKeyword(value: unknown): 'stop' | 'start' | 'help' | null {
-  if (typeof value !== 'string') return null
-  const keyword = value.trim().replace(/[.!]+$/g, '').trim().toUpperCase()
-  if (['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT'].includes(keyword)) return 'stop'
-  if (['START', 'UNSTOP'].includes(keyword)) return 'start'
-  if (['HELP', 'INFO'].includes(keyword)) return 'help'
-  return null
+  return typeof value === 'string' ? carrierKeyword(value) : null
+}
+
+/** A customer's text, or null for WhatsApp, RCS and anything incomplete. */
+export function inboundText(value: unknown): IncomingText | null {
+  const message = object(value)
+  if (message.type && !['sms', 'mms'].includes(String(message.type).toLowerCase())) return null
+  const id = callId(message.message_id)
+  const from = normalizeUsPhone(message.from)
+  const to = normalizeUsPhone(message.to)
+  if (!id || !from || !to) return null
+  const photos = Array.isArray(message.media) ? message.media.length : 0
+  return { id, from, to, text: withPhotoNote(typeof message.body === 'string' ? message.body : '', photos) }
 }
 
 export function smsReply(body: string): Swml { return swml([{ reply: body }]) }

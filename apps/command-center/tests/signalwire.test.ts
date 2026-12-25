@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { RECEPTIONIST_MODES, receptionistDetails, receptionistPrompt } from '../lib/receptionist.ts'
 import {
-  aiSwml, goodbyeSwml, inboundCall, missedCause, ownerConfirm, postDetails, ringOwnerSwml, sendSignalWireSms,
+  aiAnsweredSms, aiSwml, goodbyeSwml, inboundCall, inboundText, ownerLegMissed, signalwireOrigin, toolDetails, missedCause, ownerConfirm, postDetails, ringOwnerSwml, sendSignalWireSms,
   signalwireCredentials, signalwireSmsBody, signalwireUrl, smsKeyword, verifySignalWireSignature,
 } from '../lib/signalwire.ts'
 import { SignalWireReceptionist, transitionCall, type CallState, type SignalWireStore, type SmsClaim } from '../lib/signalwire-receptionist.ts'
@@ -98,7 +98,7 @@ test('owner forwarding uses a private keypress and separate connected/failed bra
   assert.equal(connect.to, owner)
   assert.equal(connect.from, tracking)
   assert.equal(connect.timeout, 20)
-  assert.equal(connect.confirm_timeout, 15)
+  assert.equal(connect.confirm_timeout, 20)
   assert.equal(connect.confirm[0].prompt.max_digits, 1)
   assert.equal(connect.confirm[0].prompt.status_url, signalwireUrl(origin, 'prompt', id))
   assert.equal(connect.confirm[1].switch.case['1'][0].set.owner_confirmed, true)
@@ -136,7 +136,7 @@ test('structured details are bounded and sticky; post data is never stored as a 
 })
 
 test('SMS keywords are exact; ordinary replies do not trigger compliance replies', () => {
-  for (const keyword of ['STOP', ' stop. ', 'STOPALL', 'unsubscribe', 'CANCEL', 'END', 'QUIT']) assert.equal(smsKeyword(keyword), 'stop')
+  for (const keyword of ['STOP', ' stop. ', 'STOPALL', 'unsubscribe', 'CANCEL', 'END', 'QUIT', 'Stop all', 'opt out', 'OPT-OUT', 'optout', 'revoke']) assert.equal(smsKeyword(keyword), 'stop')
   for (const keyword of ['START', 'unstop']) assert.equal(smsKeyword(keyword), 'start')
   assert.equal(smsKeyword('YES'), null)
   for (const keyword of ['HELP', 'info']) assert.equal(smsKeyword(keyword), 'help')
@@ -224,4 +224,33 @@ test('a late generic connected event cannot override an explicit voicemail miss'
   const missed = state({ missed: true, cause: 'voicemail' })
   assert.deepEqual(transitionCall(missed, { type: 'owner-answered' }), {})
   assert.deepEqual(transitionCall(missed, { type: 'owner-answered', confirmed: true }), { owner_answered: true })
+})
+
+test('reads AI answers in the wrapper SignalWire sends them in', () => {
+  const details = { name: 'Dana', job: 'Leak', urgent: true }
+  const wrapped = { parsed: [details], raw: JSON.stringify(details) }
+  assert.deepEqual(toolDetails(wrapped), details)
+  assert.deepEqual(postDetails(wrapped), details)
+  assert.deepEqual(postDetails({ parsed: [], raw: JSON.stringify(details) }), details)
+  assert.deepEqual(postDetails({ parsed: [], raw: 'Caller wants a quote' }), { summary: 'Caller wants a quote' })
+  assert.deepEqual(toolDetails({ parsed: [], raw: 'not json' }), {})
+  assert.deepEqual(toolDetails({ parsed: [{}], raw: '{}' }), {})
+  assert.deepEqual(postDetails({ parsed: [{ name: null, job: 'Leak' }], raw: '' }), { job: 'Leak' })
+})
+
+test('only an unaccepted owner leg counts as missed', () => {
+  const ended = (extra: object) => ownerLegMissed({ call_state: 'ended', ...extra })
+  assert.equal(ended({ end_reason: 'noAnswer' }), true)
+  assert.equal(ownerLegMissed({ call_state: 'answered' }), false)
+  assert.equal(ended({ end_reason: 'hangup', end_source: 'inbound', answer_time: 1000, end_time: 9000 }), true)
+  assert.equal(ended({ end_reason: 'hangup', end_source: 'inbound', answer_time: 1000, end_time: 300_000 }), false)
+})
+
+test('reads customer texts, and signatures default to the live site', () => {
+  const sms = { type: 'sms', message_id: 'm1', from: caller, to: tracking, body: 'Leak', media: [] }
+  assert.deepEqual(inboundText(sms), { id: 'm1', from: caller, to: tracking, text: 'Leak' })
+  assert.match(inboundText({ ...sms, body: null, media: [{}] })!.text, /sent a photo/)
+  assert.equal(inboundText({ ...sms, type: 'whatsapp' }), null)
+  assert.equal(signalwireOrigin({} as NodeJS.ProcessEnv), 'https://www.trademanfortress.site')
+  assert.doesNotMatch(aiAnsweredSms(business), /missed/i)
 })

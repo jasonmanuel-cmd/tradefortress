@@ -7,6 +7,7 @@ import type { LeadLog } from '@/lib/types'
 import { formatPhone, timeAgo } from '@/lib/utils'
 import { hasReceptionistDetails, receptionistDetails } from '@/lib/receptionist'
 import Navbar from '@/components/Navbar'
+import LeadReplies, { LeadThread, callLabel, hasReplies, smsLabel } from '@/components/LeadReplies'
 
 const COLORS = {
   bg: '#050814', cyan: '#00E5FF', gold: '#FFD700',
@@ -68,6 +69,18 @@ export default function LeadDetailPage() {
     await fetchLead()
   }
 
+  const [notesState, setNotesState] = useState('Save notes')
+  const saveNotes = async () => {
+    if (!lead) return
+    setNotesState('Saving…')
+    const res = await fetch('/api/client/leads', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: lead.id, notes }),
+    }).catch(() => null)
+    setNotesState(res?.ok ? 'Saved ✓' : 'Not saved. Try again')
+  }
+
   const updateContactName = async () => {
     if (!lead) return
     setSaving(true)
@@ -116,6 +129,17 @@ export default function LeadDetailPage() {
           </div>
         </div>
 
+        <a href={`tel:${lead.customer_phone}`} style={{ display: 'inline-block', marginBottom: '16px', padding: '12px 22px', borderRadius: '10px', background: COLORS.cyan, color: '#050814', fontWeight: 700, textDecoration: 'none' }}>
+          Call {formatPhone(lead.customer_phone)}
+        </a>
+
+        {hasReplies(lead.texts) && (
+          <div style={{ ...PANEL, marginBottom: '16px' }}>
+            <h2 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 600, color: COLORS.cyan }}>What the customer said</h2>
+            <LeadReplies texts={lead.texts} />
+          </div>
+        )}
+
         <div style={{ ...PANEL, marginBottom: '16px' }}>
           <h2 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 600, color: COLORS.cyan }}>Status</h2>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -141,8 +165,8 @@ export default function LeadDetailPage() {
         <div style={{ ...PANEL, marginBottom: '16px' }}>
           <h2 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 600, color: COLORS.cyan }}>Call Info</h2>
           <div style={{ display: 'grid', gap: '8px', fontSize: '14px' }}>
-            <div><span style={{ color: COLORS.muted }}>Call Status:</span> <span style={{ color: COLORS.text, textTransform: 'capitalize' }}>{(lead.call_status || 'unknown').replace(/_/g, ' ')}</span></div>
-            <div><span style={{ color: COLORS.muted }}>SMS Status:</span> <span style={{ color: COLORS.text, textTransform: 'capitalize' }}>{(lead.sms_sent_status || 'pending').replace(/_/g, ' ')}</span></div>
+            <div><span style={{ color: COLORS.muted }}>Call:</span> <span style={{ color: COLORS.text }}>{callLabel(lead.call_status)}</span></div>
+            <div><span style={{ color: COLORS.muted }}>Text:</span> <span style={{ color: COLORS.text }}>{smsLabel(lead.sms_sent_status)}</span></div>
             <div><span style={{ color: COLORS.muted }}>Received:</span> <span style={{ color: COLORS.text }}>{new Date(lead.timestamp).toLocaleString()}</span></div>
             {lead.called_back_at && <div><span style={{ color: COLORS.muted }}>Called Back:</span> <span style={{ color: COLORS.green }}>{new Date(lead.called_back_at).toLocaleString()}</span></div>}
           </div>
@@ -175,9 +199,20 @@ export default function LeadDetailPage() {
           </button>
         </div>
 
+        {lead.texts?.messages && lead.texts.messages.length > 0 && (
+          <div style={{ ...PANEL, marginBottom: '16px' }}>
+            <h2 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 600, color: COLORS.cyan }}>Text messages</h2>
+            <LeadThread messages={lead.texts.messages} />
+          </div>
+        )}
+
         <div style={{ ...PANEL }}>
           <h2 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 600, color: COLORS.cyan }}>Notes</h2>
-          <textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Add notes…" style={{ ...INPUT, minHeight: '80px', resize: 'vertical' }} />
+          <textarea value={notes} onChange={e => { setNotes(e.target.value); setNotesState('Save notes') }} placeholder="Add notes…" aria-label="Notes" style={{ ...INPUT, minHeight: '80px', resize: 'vertical' }} />
+          <button onClick={saveNotes} disabled={notesState === 'Saving…'}
+            style={{ marginTop: '8px', padding: '8px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', background: COLORS.cyan, color: '#050814' }}>
+            {notesState}
+          </button>
         </div>
       </main>
     </div>

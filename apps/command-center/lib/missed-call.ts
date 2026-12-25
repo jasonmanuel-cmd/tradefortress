@@ -132,6 +132,26 @@ export function decideCallAction(body: unknown): CallAction {
   }
 }
 
+export type IncomingText = { id: string; from: string; to: string; text: string }
+
+// Photos are not stored, so the owner is told one was sent.
+export function withPhotoNote(body: string, photos: number): string {
+  return photos > 0 ? `${body.trim()} [sent a photo we can't show here]`.trim() : body
+}
+
+/** A customer's text from a Telnyx webhook, or null for anything else. */
+export function parseTelnyxText(body: unknown): IncomingText | null {
+  const data = (body as { data?: { event_type?: unknown; payload?: Record<string, any> } } | null)?.data
+  const payload = data?.payload
+  if (data?.event_type !== 'message.received' || !payload || payload.direction !== 'inbound') return null
+  const id = text(payload.id)
+  const from = text(payload.from?.phone_number)
+  const to = text(payload.to?.[0]?.phone_number)
+  if (!id || !from || !to) return null
+  const photos = Array.isArray(payload.media) ? payload.media.length : 0
+  return { id, from, to, text: withPhotoNote(text(payload.text) ?? '', photos) }
+}
+
 export function verifyTelnyxSignature(
   rawBody: string,
   signature: string | null,

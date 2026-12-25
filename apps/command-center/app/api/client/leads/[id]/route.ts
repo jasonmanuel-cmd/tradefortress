@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { getAuthUser } from '@/lib/session'
 import { requireDb } from '@/lib/db-admin'
+import { textsForLead } from '@/lib/lead-texts'
 
 
 
@@ -26,7 +27,8 @@ export async function GET(
     return NextResponse.json({ error: 'Lead not found' }, { status: 404 })
   }
 
-  return NextResponse.json({ lead })
+  const texts = await textsForLead(getAdmin(), user.id, id)
+  return NextResponse.json({ lead: { ...lead, texts } })
 }
 
 function getAdmin() {

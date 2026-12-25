@@ -6,6 +6,7 @@ import { getBrowserSession } from '@/lib/auth-browser'
 import type { LeadLog } from '@/lib/types'
 import { formatPhone, timeAgo, getStatusColor, getStatusLabel } from '@/lib/utils'
 import Navbar from '@/components/Navbar'
+import LeadReplies, { hasReplies, smsLabel } from '@/components/LeadReplies'
 
 const C = {
   bg: '#050814', cyan: '#00E5FF', gold: '#FFD700',
@@ -332,7 +333,7 @@ export default function CrmDashboard() {
                           <>
                             <span>·</span>
                             <span style={{ color: lead.sms_sent_status === 'failed' ? '#FF6B6B' : C.cyan }}>
-                              SMS: {(lead.sms_sent_status || 'pending').replace(/_/g, ' ')}
+                              {smsLabel(lead.sms_sent_status)}
                             </span>
                           </>
                         )}
@@ -349,6 +350,8 @@ export default function CrmDashboard() {
                       {statusMeta.label}
                     </div>
                   </div>
+
+                  {hasReplies(lead.texts) && <LeadReplies texts={lead.texts} />}
 
                   {/* Status buttons */}
                   <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
@@ -369,6 +372,10 @@ export default function CrmDashboard() {
                         </button>
                       )
                     })}
+                    <a href={`tel:${lead.customer_phone}`}
+                      style={{ color: C.cyan, fontSize: '13px', fontWeight: 700, padding: '5px 10px', alignSelf: 'center' }}>
+                      Call
+                    </a>
                     <a href={`/crm/leads/${lead.id}`}
                       style={{ color: C.muted, fontSize: '11px', textDecoration: 'none', padding: '5px 8px', alignSelf: 'center' }}>
                       Details →

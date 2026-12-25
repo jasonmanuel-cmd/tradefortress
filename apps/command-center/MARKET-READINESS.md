@@ -68,6 +68,9 @@ simulated Telnyx events only. A real call is still needed: see `TELNYX-SETUP.md`
 Twilio works as a backup carrier through `/api/webhook/twilio`, with the same lead and texting rules. Each number uses the
 webhook of the company it was bought from. Also tested with simulated events only: see `TWILIO-SETUP.md`.
 
+Customer replies are saved to the lead (`text_conversations`, `text_messages`). The four follow-up questions are built and
+**off for every number** until the carrier campaign covers them and an admin turns them on. Simulated texts only.
+
 ## 2. Launch blockers that require credentials or a human
 
 These cannot be completed from code alone. Each one is a **blocker** for charging money.
