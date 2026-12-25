@@ -3,12 +3,23 @@ import Link from 'next/link'
 import PublicFooter from '@/components/PublicFooter'
 import PublicNav from '@/components/PublicNav'
 import { PLANS, TRIAL_DAYS } from '@/lib/plans'
+import { PRIMARY_CTA, TRIALS_OPEN } from '@/lib/trials'
 
 export const metadata: Metadata = {
   title: 'Pricing',
   description:
-    'Simple Trade Fortress pricing for trade-service businesses: missed-call text-back, lead pipeline, field operations, and commercial credential packets. Start a free trial.',
+    'Simple Trade Fortress pricing for trade-service businesses: missed-call text-back, lead pipeline, field operations, and commercial credential packets.',
   alternates: { canonical: '/pricing' },
+}
+
+const TRIAL_FAQ = {
+  q: 'What happens after the free trial?',
+  a: `Your plan starts at the price shown on this page unless you cancel before day ${TRIAL_DAYS}. We email you before the trial ends — no surprise charges.`,
+}
+
+const START_FAQ = {
+  q: 'How do I get started?',
+  a: 'Start with the free Scorecard or a call. We set up each account with you, so there is no online signup right now.',
 }
 
 const PRICING_FAQ = [
@@ -16,10 +27,7 @@ const PRICING_FAQ = [
     q: 'Is there a setup fee?',
     a: 'No. Setup, your first SMS template, and the pipeline are included. We charge for the subscription only.',
   },
-  {
-    q: 'What happens after the free trial?',
-    a: `Your plan starts at the price shown on this page unless you cancel before day ${TRIAL_DAYS}. We email you before the trial ends — no surprise charges.`,
-  },
+  TRIALS_OPEN ? TRIAL_FAQ : START_FAQ,
   {
     q: 'Do I need a new phone number?',
     a: 'We provision a dedicated tracking number and forward calls to your existing business or mobile line. Your customers keep calling the number you advertise.',
@@ -64,7 +72,7 @@ export default function PricingPage() {
             your tracking number, and a real person to talk to.
           </p>
           <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-3 text-sm font-bold" style={{ color: '#286E5E' }}>
-            <span>✓ {TRIAL_DAYS}-day free trial</span>
+            {TRIALS_OPEN && <span>✓ {TRIAL_DAYS}-day free trial</span>}
             <span>✓ No setup fee</span>
             <span>✓ Cancel any time</span>
           </div>
@@ -115,7 +123,7 @@ export default function PricingPage() {
               <p className="mt-5 text-xs italic" style={{ color: '#596B7D' }}>{plan.limits}</p>
 
               <Link
-                href={`/start-trial?plan=${plan.key}`}
+                href={TRIALS_OPEN ? `/start-trial?plan=${plan.key}` : PRIMARY_CTA.href}
                 className="mt-5 block rounded-xl px-5 py-3.5 text-center text-sm font-black"
                 style={{
                   background: plan.popular ? '#173F6B' : '#EEF5FA',
@@ -123,7 +131,7 @@ export default function PricingPage() {
                   border: plan.popular ? 'none' : '1px solid rgba(23,63,107,0.2)',
                 }}
               >
-                Start free trial
+                {PRIMARY_CTA.label}
               </Link>
             </article>
           ))}
@@ -185,8 +193,8 @@ export default function PricingPage() {
               which plan makes sense — even if it is the cheaper one.
             </p>
             <div className="flex flex-col justify-center gap-3 sm:flex-row">
-              <Link href="/start-trial" className="rounded-xl px-7 py-4 font-black" style={{ background: '#F2C45E', color: '#102A43' }}>
-                Start free trial
+              <Link href={PRIMARY_CTA.href} className="rounded-xl px-7 py-4 font-black" style={{ background: '#F2C45E', color: '#102A43' }}>
+                {PRIMARY_CTA.label}
               </Link>
               <a href="mailto:support@coaibakersfield.com?subject=Trade%20Fortress%20plan%20question" className="rounded-xl px-7 py-4 font-black" style={{ border: '1px solid rgba(255,255,255,0.4)', color: '#FFFFFF' }}>
                 Ask a question

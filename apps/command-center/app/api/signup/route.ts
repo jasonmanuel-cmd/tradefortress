@@ -7,6 +7,7 @@ import { clientIp } from '@/lib/rate-limit'
 import { getAdmin } from '@/lib/db-admin'
 import { authConfigured, createPasswordUser, deleteAuthUser, signInWithPassword } from '@/lib/auth'
 import { TRADE_CATEGORIES } from '@/lib/trades'
+import { TRIALS_OPEN } from '@/lib/trials'
 import {
   cleanText,
   isEmail,
@@ -29,6 +30,10 @@ type SignupBody = {
 }
 
 export async function POST(request: NextRequest) {
+  if (!TRIALS_OPEN) {
+    return jsonError('New trials are paused right now. Call (661) 683-0228 and we will help you get started.', 403)
+  }
+
   const limited = enforceRateLimit(`signup:ip:${clientIp(request)}`, 5, 60 * 60 * 1000)
   if (limited) return limited
 

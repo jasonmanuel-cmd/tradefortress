@@ -49,14 +49,14 @@ await check(
   [400, 503],
 )
 await check(
-  'signup rejects an invalid email',
+  'signup is paused or rejects an invalid email',
   '/api/signup',
   {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ business_name: 'Smoke Test', email: 'not-an-email', password: 'short' }),
   },
-  [400, 429, 503],
+  [400, 403, 429, 503],
 )
 await check(
   'login rejects empty credentials',

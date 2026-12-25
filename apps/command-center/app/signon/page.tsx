@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { PRIMARY_CTA, TRIALS_OPEN } from '@/lib/trials'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -178,15 +179,17 @@ export default function LoginPage() {
                 New to Trade Fortress?
               </p>
               <p className="text-xs" style={{ color: '#8892A4' }}>
-                Start a free trial and we will provision your tracking number and pipeline.
+                {TRIALS_OPEN
+                  ? 'Start a free trial and we will provision your tracking number and pipeline.'
+                  : 'Start with a free written Scorecard. We set up each account with you.'}
               </p>
             </div>
             <Link
-              href="/start-trial"
+              href={PRIMARY_CTA.href}
               className="shrink-0 text-xs font-bold px-3 py-2 rounded-xl transition-all"
               style={{ background: 'rgba(0,229,255,0.15)', color: '#00E5FF', border: '1px solid rgba(0,229,255,0.3)' }}
             >
-              Start trial →
+              {TRIALS_OPEN ? 'Start trial' : 'Get Scorecard'}
             </Link>
           </div>
         </div>
