@@ -1,5 +1,6 @@
 import { REPEAT_TEXT_WINDOW_HOURS } from './missed-call.ts'
 import { aiAnsweredSms, signalwireSmsBody } from './signalwire.ts'
+import { callAlert, type AlertKind } from './owner-alerts.ts'
 import { hasReceptionistDetails, mergeReceptionistDetails, receptionistDetails, receptionistMode, type ReceptionistDetails, type ReceptionistMode } from './receptionist.ts'
 import { normalizeUsPhone } from './validation.ts'
 
@@ -91,15 +92,17 @@ export class SignalWireReceptionist {
   private readonly send: ((from: string, to: string, text: string) => Promise<boolean>) | null
   private readonly later: RunLater
   private readonly thread: TextThread | null
+  private readonly alert: ((call: CallState, kind: AlertKind) => void) | null
   constructor(
     store: SignalWireStore,
     send: ((from: string, to: string, text: string) => Promise<boolean>) | null,
-    options: { later?: RunLater; thread?: TextThread } = {},
+    options: { later?: RunLater; thread?: TextThread; alert?: (call: CallState, kind: AlertKind) => void } = {},
   ) {
     this.store = store
     this.send = send
     this.later = options.later ?? (async (job) => { await job() })
     this.thread = options.thread ?? null
+    this.alert = options.alert ?? null
   }
 
   config(tracking: string) { return this.store.config(tracking) }
@@ -108,7 +111,12 @@ export class SignalWireReceptionist {
 
   async change(id: string, action: CallAction): Promise<CallState | null> {
     const call = await this.store.change(id, (current) => transitionCall(current, action))
-    if (call && shouldCreateLead(call)) await this.store.lead(call)
+    if (call && shouldCreateLead(call)) {
+      await this.store.lead(call)
+      // Can fire again for the same lead. The alert itself is sent once.
+      const kind = callAlert(call)
+      if (kind) this.alert?.(call, kind)
+    }
     return call
   }
 

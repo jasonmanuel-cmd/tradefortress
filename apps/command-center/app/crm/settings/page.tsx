@@ -39,6 +39,10 @@ export default function CrmSettings() {
   const [modeSaving, setModeSaving] = useState(false)
   const [modeSaved, setModeSaved] = useState(false)
   const [modeError, setModeError] = useState('')
+  const [alerts, setAlerts] = useState(true)
+  const [emailReady, setEmailReady] = useState(false)
+  const [alertSaving, setAlertSaving] = useState(false)
+  const [alertNote, setAlertNote] = useState<{ ok: boolean; text: string } | null>(null)
   const [signingOut, setSigningOut] = useState(false)
 
   const fetchData = useCallback(async () => {
@@ -58,6 +62,8 @@ export default function CrmSettings() {
     setSmsBody(data.template?.sms_body ?? '')
     setMode(receptionistMode(data.telephony?.receptionist_mode))
     setAsking(data.telephony?.ask_questions === true)
+    setAlerts(data.client?.lead_alerts !== false)
+    setEmailReady(data.email_ready === true)
     setLoading(false)
   }, [router])
 
@@ -85,6 +91,18 @@ export default function CrmSettings() {
       setModeSaved(true); setTimeout(() => setModeSaved(false), 2500)
     } catch { setModeError('Network error. Please try again.') }
     finally { setModeSaving(false) }
+  }
+
+  const handleAlerts = async (next: boolean) => {
+    setAlerts(next); setAlertSaving(true); setAlertNote(null)
+    let problem = ''
+    try {
+      const res = await fetch('/api/client/template', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lead_alerts: next }) })
+      if (!res.ok) problem = (await res.json().catch(() => ({}))).error || 'Could not save the alert setting.'
+    } catch { problem = 'Network error. Please try again.' }
+    if (problem) setAlerts(!next)
+    setAlertNote({ ok: !problem, text: problem || 'Saved ✓' })
+    setAlertSaving(false)
   }
 
   const handleSignOut = async () => {
@@ -153,6 +171,18 @@ export default function CrmSettings() {
             {modeSaved && <span style={{ color: COLORS.green, fontSize: '13px' }}>Saved ✓</span>}
             {modeError && <span role="alert" style={{ color: '#FF8A8A', fontSize: '13px' }}>{modeError}</span>}
           </div>
+        </div>
+
+        <div style={{ ...PANEL, marginBottom: '16px' }}>
+          <h2 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 600, color: COLORS.cyan }}>Lead alerts</h2>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px', fontSize: '14px', color: COLORS.text, cursor: 'pointer' }}>
+            <input type="checkbox" checked={alerts} disabled={alertSaving} onChange={e => handleAlerts(e.target.checked)} style={{ width: '20px', height: '20px', flexShrink: 0, accentColor: COLORS.cyan }} />
+            Email me when a lead is urgent or ready to call
+          </label>
+          <p style={{ fontSize: '13px', color: COLORS.muted, margin: '4px 0 0', overflowWrap: 'anywhere' }}>
+            {emailReady ? `Alerts go to ${email}.` : 'Email is not connected yet, so no alerts are going out. Check your leads here for now.'}
+          </p>
+          {alertNote && <p role={alertNote.ok ? 'status' : 'alert'} style={{ margin: '8px 0 0', fontSize: '13px', color: alertNote.ok ? COLORS.green : '#FF8A8A' }}>{alertNote.text}</p>}
         </div>
 
         {/* Plan & billing */}

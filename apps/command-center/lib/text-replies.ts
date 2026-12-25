@@ -1,7 +1,9 @@
 import type { Db } from '@/lib/db-query'
+import { alertOwnerLater } from '@/lib/alert-later'
 import { answerIntake, carrierKeyword, quietIntake, startIntake, type Intake } from '@/lib/intake'
 import { findNumber, recordLead, type SendSms } from '@/lib/missed-call-lead'
 import type { IncomingText } from '@/lib/missed-call'
+import { textAlert, textFacts } from '@/lib/owner-alerts'
 import { normalizeUsPhone } from '@/lib/validation'
 
 // What happens when a customer texts back, whichever carrier delivered it.
@@ -146,6 +148,10 @@ export async function handleReply(db: Db, message: IncomingText, sendSms: SendSm
       .maybeSingle()
     if (error) throw new Error(error.message)
     if (updated) {
+      const kind = textAlert(before, state)
+      if (kind && conversation.lead_id) {
+        alertOwnerLater({ clientId, lead: { id: conversation.lead_id }, kind, facts: textFacts(state) })
+      }
       if (!reply || !mayAnswer || !sendSms) return state.status === 'stopped' ? 'opted-out' : 'saved'
       const sent = await sendSms(message.to, customer, reply)
       await saveText(db, { conversation_id: conversation.id, direction: 'out', body: reply, sent_ok: sent })

@@ -76,6 +76,7 @@ export default function PrivacyPage() {
         <h2 className="font-display text-xl font-black" style={{ color: '#102A43' }}>3. How we use information</h2>
         <ul className="mt-2 grid gap-2 pl-5" style={{ listStyleType: 'disc' }}>
           <li>Detect a missed call, log the lead, and send the text reply your business configured.</li>
+          <li>Email the business owner when a lead is urgent or ready for a call back.</li>
           <li>Display leads, jobs, and documents in your command center and isolate your account.</li>
           <li>Authenticate users, prevent abuse, and enforce rate limits.</li>
           <li>Process subscription payments and provide support.</li>
