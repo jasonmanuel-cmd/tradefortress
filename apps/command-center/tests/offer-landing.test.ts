@@ -18,3 +18,7 @@ test('public discovery uses the Fortress domain without changing auth', () => {
   assert.match(source('app/robots.ts'), /PUBLIC_SITE_URL/)
   assert.match(source('public/llms.txt'), /Estimate Recovery Sprint/)
 })
+test('the missed-call page is reachable from the homepage and listed for search', () => {
+  assert.equal(source('app/page.tsx').match(/href="\/missed-call-text-back"/g)?.length, 3)
+  assert.match(source('app/sitemap.ts'), /missed-call-text-back/)
+})

@@ -60,7 +60,7 @@ Project `tradefortress` > Settings > Environment Variables, Production only. Nev
 - `TELNYX_API_KEY`
 - `TELNYX_PUBLIC_KEY`
 
-Redeploy. `/api/health` should then show `"messaging": true`. Adding the key also switches on the homepage text demo,
+Redeploy. `/api/health` should then show `"messaging": true`. Adding the key also switches on the public demo-text endpoint (`/api/demo`),
 so do this only after the campaign is approved.
 
 ## 7. Test with real phones

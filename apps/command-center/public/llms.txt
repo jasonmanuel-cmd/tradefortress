@@ -10,6 +10,7 @@ Estimate Recovery Sprint: a scoped, paid, hands-on implementation service for ow
 The homepage demonstration is fictional sample data, not proof of production readiness or actual customer results. Live accounts, phone, SMS, payment and subscription services require separate readiness verification and agreement.
 ## Useful pages
 - https://www.trademanfortress.site/
+- https://www.trademanfortress.site/missed-call-text-back
 - https://www.trademanfortress.site/privacy
 - https://www.trademanfortress.site/terms
 - https://www.trademanfortress.site/sms-policy
