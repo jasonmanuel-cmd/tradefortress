@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdmin, isAdminSession } from '@/lib/db-admin'
 import { createPasswordUser, deleteAuthUser } from '@/lib/auth'
 import { PLAN_KEYS, PLAN_MAP, normalizePlanKey } from '@/lib/plans'
-import { cleanText, isEmail, isStrongEnoughPassword, oneOf } from '@/lib/validation'
+import { cleanText, isEmail, isStrongEnoughPassword, normalizeUsPhone, oneOf } from '@/lib/validation'
 
 const CLIENT_STATUSES = ['active', 'suspended', 'trialing'] as const
 const PAYMENT_STATUSES = ['paid', 'unpaid', 'overdue'] as const
@@ -158,6 +158,18 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  // Calls are matched on the exact +1 number, so a number typed any other way
+  // would be saved but never ring.
+  const trackingNumber = provisioned_phone_number ? normalizeUsPhone(provisioned_phone_number) : null
+  const forwardingNumber = forwarding_phone_number ? normalizeUsPhone(forwarding_phone_number) : null
+  if ((provisioned_phone_number || forwarding_phone_number) &&
+      (!trackingNumber || !forwardingNumber || trackingNumber === forwardingNumber)) {
+    return NextResponse.json(
+      { error: 'Enter two different 10-digit US numbers: the tracking number and the phone it should ring.' },
+      { status: 422 }
+    )
+  }
+
   // 1. Create the owner's login
   let userId: string
   try {
@@ -192,11 +204,11 @@ export async function POST(req: NextRequest) {
   }
 
   // 3. Create telephony config (optional)
-  if (provisioned_phone_number && forwarding_phone_number) {
+  if (trackingNumber && forwardingNumber) {
     const { error: telError } = await db.from('telephony_config').insert({
       client_id: userId,
-      provisioned_phone_number,
-      forwarding_phone_number,
+      provisioned_phone_number: trackingNumber,
+      forwarding_phone_number: forwardingNumber,
       is_active: true,
     })
 
