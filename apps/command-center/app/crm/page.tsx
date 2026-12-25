@@ -328,6 +328,7 @@ export default function CrmDashboard() {
                         <span>{formatPhone(lead.customer_phone)}</span>
                         <span>·</span>
                         <span>{timeAgo(lead.timestamp)}</span>
+                        {lead.ai_handled && <><span>·</span><span style={{ color: C.purple }}>AI receptionist</span></>}
                         {lead.sms_sent_status !== 'dispatched' && (
                           <>
                             <span>·</span>

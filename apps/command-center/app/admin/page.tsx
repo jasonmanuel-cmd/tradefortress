@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { PLANS, normalizePlanKey } from '@/lib/plans'
+import { RECEPTIONIST_LABELS, RECEPTIONIST_MODES, type ReceptionistMode } from '@/lib/receptionist'
 
 const C = {
   bg: '#050814', cyan: '#00E5FF', gold: '#FFD700',
@@ -53,7 +54,7 @@ type Tab = typeof TABS[number]
 // ─── Types ─────────────────────────────────────────────────
 interface ClientTelephony {
   id: string; provisioned_phone_number: string
-  forwarding_phone_number: string; is_active: boolean
+  forwarding_phone_number: string; is_active: boolean; receptionist_mode?: ReceptionistMode
   ask_questions?: boolean
 }
 interface ClientRecord {
@@ -99,6 +100,7 @@ function ClientsPanel() {
   const [email, setEmail] = useState(''); const [cpw, setPw] = useState('')
   const [phone, setPhone] = useState(''); const [forward, setForward] = useState('')
   const [template, setTemplate] = useState('')
+  const [mode, setMode] = useState<ReceptionistMode>('off')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState(''); const [formSuccess, setFormSuccess] = useState('')
 
@@ -126,13 +128,13 @@ function ClientsPanel() {
         body: JSON.stringify({
           business_name: biz, owner_name: owner || null, email,
           password: cpw, provisioned_phone_number: phone || null,
-          forwarding_phone_number: forward || null, sms_template: template || null,
+          forwarding_phone_number: forward || null, sms_template: template || null, receptionist_mode: mode,
         }),
       })
       const data = await res.json()
       if (!res.ok) { setFormError(data.error); setSubmitting(false); return }
       setFormSuccess(`Client "${biz}" provisioned`)
-      setBiz(''); setOwner(''); setEmail(''); setPw(''); setPhone(''); setForward(''); setTemplate('')
+      setBiz(''); setOwner(''); setEmail(''); setPw(''); setPhone(''); setForward(''); setTemplate(''); setMode('off')
       setShowForm(false)
       await fetchClients()
     } catch { setFormError('Network error') }
@@ -140,11 +142,13 @@ function ClientsPanel() {
   }
 
   const handleUpdate = async (id: string, updates: Record<string, string>) => {
-    await fetch('/api/admin/clients', {
+    const res = await fetch('/api/admin/clients', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, ...updates }),
     })
+    if (!res.ok) { const data = await res.json(); setFormError(data.error || 'Could not update the client.'); return }
+    setFormError('')
     await fetchClients()
   }
 
@@ -189,6 +193,7 @@ function ClientsPanel() {
         </div>
       )}
 
+      {formError && !showForm && <p role="alert" style={{ color: C.red, fontSize: '13px' }}>{formError}</p>}
       {showForm && (
         <div style={{ ...s.panel, marginBottom: '24px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: C.cyan }}>Provision New Client</h3>
@@ -197,9 +202,15 @@ function ClientsPanel() {
             <input placeholder="Owner name" value={owner} onChange={e => setOwner(e.target.value)} style={s.input} />
             <input placeholder="Email *" type="email" value={email} onChange={e => setEmail(e.target.value)} style={s.input} />
             <input placeholder="Password *" type="password" value={cpw} onChange={e => setPw(e.target.value)} style={s.input} />
-            <input placeholder="Tracking number (Telnyx or Twilio)" value={phone} onChange={e => setPhone(e.target.value)} style={s.input} />
+            <input placeholder="Tracking number (SignalWire, Telnyx, or Twilio)" value={phone} onChange={e => setPhone(e.target.value)} style={s.input} />
             <input placeholder="Forwarding number (their cell)" value={forward} onChange={e => setForward(e.target.value)} style={s.input} />
           </div>
+          <label style={{ color: C.muted, fontSize: '13px' }}>
+            Receptionist mode (AI requires a SignalWire number)
+            <select aria-label="Receptionist mode" value={mode} onChange={e => setMode(e.target.value as ReceptionistMode)} style={{ ...s.input, marginTop: '6px' }}>
+              {RECEPTIONIST_MODES.map(value => <option key={value} value={value}>{RECEPTIONIST_LABELS[value]}</option>)}
+            </select>
+          </label>
           <textarea placeholder="Default SMS template (leave blank to skip)"
             value={template} onChange={e => setTemplate(e.target.value)}
             style={{ ...s.input, minHeight: '70px', resize: 'vertical', fontFamily: 'inherit' }} />
@@ -240,6 +251,10 @@ function ClientsPanel() {
                   <td style={{ padding: '14px 12px' }}>
                     <div style={{ fontWeight: 600, color: C.text }}>{c.business_name}</div>
                     {c.owner_name && <div style={{ fontSize: '11px', color: C.muted }}>{c.owner_name}</div>}
+                    {c.telephony.length > 0 && <select value={c.telephony[0].receptionist_mode || 'off'} onChange={e => handleUpdate(c.id, { receptionist_mode: e.target.value })}
+                      aria-label={`Receptionist mode for ${c.business_name}`} style={{ ...s.select, marginTop: '6px', maxWidth: '100%', fontSize: '11px' }}>
+                      {RECEPTIONIST_MODES.map(value => <option key={value} value={value}>{RECEPTIONIST_LABELS[value]}</option>)}
+                    </select>}
                     {typeof c.telephony[0]?.ask_questions === 'boolean' && (
                       <label style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '6px', fontSize: '12px', color: C.muted, cursor: 'pointer' }}>
                         <input type="checkbox" checked={c.telephony[0].ask_questions}

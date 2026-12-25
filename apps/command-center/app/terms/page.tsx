@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/terms' },
 }
 
-const EFFECTIVE = 'October 19, 2026'
+const EFFECTIVE = 'December 25, 2026'
 
 export default function TermsPage() {
   return (
@@ -29,8 +29,9 @@ export default function TermsPage() {
         <h2 className="font-display text-xl font-black" style={{ color: '#102A43' }}>2. The service</h2>
         <p className="mt-2">
           Trade Fortress is a web-based command center for trade-service businesses. Depending on
-          your plan it can include missed-call text-back, lead and pipeline tracking, customer and
-          job records, field paperwork, commercial credential tracking, and account health views.
+          your plan it can include missed-call text-back, optional AI phone reception, lead and
+          pipeline tracking, customer and job records, field paperwork, commercial credential
+          tracking, and account health views. AI reception is not an emergency dispatch service.
         </p>
         <p className="mt-2">
           Some features depend on third-party providers (for example telephony, messaging, hosting,

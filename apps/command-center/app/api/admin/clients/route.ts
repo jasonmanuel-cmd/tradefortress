@@ -3,6 +3,7 @@ import { getAdmin, isAdminSession } from '@/lib/db-admin'
 import { createPasswordUser, deleteAuthUser } from '@/lib/auth'
 import { PLAN_KEYS, PLAN_MAP, normalizePlanKey } from '@/lib/plans'
 import { cleanText, isEmail, isStrongEnoughPassword, normalizeUsPhone, oneOf } from '@/lib/validation'
+import { RECEPTIONIST_MODES } from '@/lib/receptionist'
 
 const CLIENT_STATUSES = ['active', 'suspended', 'trialing'] as const
 const PAYMENT_STATUSES = ['paid', 'unpaid', 'overdue'] as const
@@ -67,7 +68,7 @@ export async function PATCH(req: NextRequest) {
   let body: Record<string, unknown>
   try { body = await req.json() } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
 
-  const { id, status, plan_tier, monthly_fee, payment_status, ask_questions } = body as Record<string, string | undefined>
+  const { id, status, plan_tier, monthly_fee, payment_status, ask_questions, receptionist_mode } = body as Record<string, string | undefined>
 
   if (!id || typeof id !== 'string') {
     return NextResponse.json({ error: 'Client id required' }, { status: 400 })
@@ -91,6 +92,8 @@ export async function PATCH(req: NextRequest) {
   }
 
   const updates: Record<string, unknown> = {}
+  const mode = receptionist_mode === undefined ? null : oneOf(receptionist_mode, RECEPTIONIST_MODES)
+  if (receptionist_mode !== undefined && !mode) return NextResponse.json({ error: 'Invalid receptionist mode.' }, { status: 422 })
 
   if (status !== undefined) {
     const nextStatus = oneOf(status, CLIENT_STATUSES)
@@ -120,8 +123,15 @@ export async function PATCH(req: NextRequest) {
     updates.payment_status = nextPayment
   }
 
+  if (mode) {
+    const result = await db.from('telephony_config').update({ receptionist_mode: mode, updated_at: new Date().toISOString() })
+      .eq('client_id', id).eq('is_active', true).select('id')
+    if (result.error) return NextResponse.json({ error: result.error.message }, { status: 500 })
+    if (!result.data?.length) return NextResponse.json({ error: 'Provision an active tracking number before changing receptionist mode.' }, { status: 422 })
+  }
+
   if (Object.keys(updates).length === 0) {
-    return NextResponse.json({ error: 'No fields to update' }, { status: 400 })
+    return mode ? NextResponse.json({ ok: true }) : NextResponse.json({ error: 'No fields to update' }, { status: 400 })
   }
 
   const { data, error } = await db
@@ -163,7 +173,11 @@ export async function POST(req: NextRequest) {
     provisioned_phone_number,
     forwarding_phone_number,
     sms_template,
+    receptionist_mode,
   } = body as Record<string, string | undefined>
+
+  const mode = receptionist_mode === undefined ? 'off' : oneOf(receptionist_mode, RECEPTIONIST_MODES)
+  if (!mode) return NextResponse.json({ error: 'Invalid receptionist mode.' }, { status: 422 })
 
   const cleanBusinessName = cleanText(business_name, 120)
   const cleanEmail = isEmail(email) ? email.trim().toLowerCase() : ''
@@ -185,6 +199,10 @@ export async function POST(req: NextRequest) {
       { error: 'Enter two different 10-digit US numbers: the tracking number and the phone it should ring.' },
       { status: 422 }
     )
+  }
+
+  if (mode !== 'off' && (!trackingNumber || !forwardingNumber)) {
+    return NextResponse.json({ error: 'Provide tracking and forwarding numbers before enabling AI reception.' }, { status: 422 })
   }
 
   // 1. Create the owner's login
@@ -226,6 +244,7 @@ export async function POST(req: NextRequest) {
       client_id: userId,
       provisioned_phone_number: trackingNumber,
       forwarding_phone_number: forwardingNumber,
+      ...(mode === 'off' ? {} : { receptionist_mode: mode }),
       is_active: true,
     })
 

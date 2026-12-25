@@ -8,15 +8,16 @@ export const metadata: Metadata = {
   alternates: { canonical: '/privacy' },
 }
 
-const EFFECTIVE = 'October 19, 2026'
+const EFFECTIVE = 'December 25, 2026'
 
 const RETENTION = [
-  ['Lead records (calls, contact info, pipeline status)', 'Supabase (US)', 'Until the account is closed, then purged within 90 days'],
-  ['Account settings and SMS templates', 'Supabase (US)', 'Until changed or the account is closed'],
-  ['SMS delivery logs', 'Supabase (US)', 'Stored with the related lead record'],
-  ['Billing records', 'Stripe + Supabase', 'Seven years where required for tax and accounting'],
+  ['Lead records (calls, contact info, pipeline status)', 'Postgres (Neon, US)', 'Until the account is closed, then purged within 90 days'],
+  ['Account settings and SMS templates', 'Postgres (Neon, US)', 'Until changed or the account is closed'],
+  ['SMS delivery logs', 'Postgres (Neon, US)', 'Stored with the related lead record'],
+  ['SMS opt-out choices', 'Postgres (Neon, US)', 'Until the recipient opts back in or the account is closed'],
+  ['Billing records', 'Stripe + Postgres', 'Seven years where required for tax and accounting'],
   ['Web and performance logs', 'Vercel', 'Per Vercel retention settings'],
-  ['Call and message routing metadata', 'Telnyx or Twilio', "Per the provider's retention policy"],
+  ['Call and message routing metadata', 'SignalWire, Telnyx, or Twilio', "Per the provider's retention policy"],
 ]
 
 export default function PrivacyPage() {
@@ -46,11 +47,15 @@ export default function PrivacyPage() {
           <li>
             <strong>Lead and call data:</strong> the caller&apos;s phone number, the tracking number
             they called, call time, whether the call was missed, call status, notes your team adds,
-            and pipeline status.
+            and pipeline status. If AI reception is enabled, we may also store job details, area,
+            timing, callback preferences, and a short summary supplied during the call.
           </li>
           <li>
             <strong>Message content:</strong> the SMS templates you configure, the texts exchanged
-            between callers and your business number, and the delivery status of messages sent to callers. We do not record call audio.
+            between callers and your business number, and the delivery status of messages sent to
+            callers. Trade Fortress does not record or store call audio or full call transcripts. When
+            AI reception is enabled, SignalWire processes live speech to provide it; provider
+            processing and retention are governed by its policies.
           </li>
           <li>
             <strong>Job and document records:</strong> customers, jobs, permits, proposals, material
@@ -99,8 +104,8 @@ export default function PrivacyPage() {
           We share data only with providers that help us operate the service, and only as needed:
         </p>
         <ul className="mt-2 grid gap-2 pl-5" style={{ listStyleType: 'disc' }}>
-          <li><strong>Supabase</strong> — encrypted Postgres database and authentication (hosted in the United States).</li>
-          <li><strong>Telnyx or Twilio</strong> — call routing and SMS delivery.</li>
+          <li><strong>Neon</strong> — Postgres database hosting; Better Auth handles sign-in.</li>
+          <li><strong>SignalWire, Telnyx, or Twilio</strong> — call routing and SMS delivery; SignalWire also processes live speech when AI reception is enabled.</li>
           <li><strong>Vercel</strong> — application hosting and anonymous performance analytics.</li>
           <li><strong>Stripe</strong> — subscription billing and payment processing.</li>
           <li><strong>Resend</strong> — transactional email delivery.</li>
@@ -116,8 +121,8 @@ export default function PrivacyPage() {
       <section>
         <h2 className="font-display text-xl font-black" style={{ color: '#102A43' }}>6. Security</h2>
         <p className="mt-2">
-          Data is encrypted in transit with TLS. Database access is protected by row-level security,
-          and server routes use a service key that never reaches the browser. Passwords are hashed by
+          Data is encrypted in transit with TLS. The browser never accesses the database directly;
+          authenticated server routes scope queries to the signed-in business. Passwords are hashed by
           our auth provider. Access to production systems is limited to authorized operators. No
           system is perfectly secure, so we also rely on short-lived sessions, rate limits, and
           monitoring.

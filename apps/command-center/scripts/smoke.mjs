@@ -43,6 +43,12 @@ await check(
   401,
 )
 await check(
+  'unsigned SignalWire webhook is rejected',
+  '/api/webhook/signalwire',
+  { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"call":{}}' },
+  401,
+)
+await check(
   'unsigned Stripe webhook is rejected',
   '/api/webhooks/stripe',
   { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"id":"evt_test"}' },

@@ -11,7 +11,10 @@ const SMS: Record<string, string> = {
   failed: 'Text failed',
   not_configured: 'Texting is off',
   not_needed: 'Texted you first',
+  sending: 'Texting now',
   skipped_recent: 'Already texted today',
+  skipped_limit: 'Not texted: monthly limit',
+  skipped_answered: 'Not texted: you answered',
   skipped_suspended: 'Not texted: account paused',
   skipped_no_number: 'Not texted: blocked number',
   skipped_opted_out: 'Opted out. Do not text.',
@@ -27,6 +30,15 @@ const CALLS: Record<string, string> = {
   canceled: 'Caller hung up before you answered',
   voicemail: 'Went to voicemail',
   text: 'Texted you, no call',
+  decline: 'Declined',
+  abandoned: 'Caller hung up before you answered',
+  hangup: 'Picked up, not accepted',
+  forward_failed: "Couldn't reach your phone",
+  not_found: "Couldn't reach your phone",
+  owner_answered: 'You answered',
+  ai_handled: 'AI took the call',
+  ai_unanswered: 'AI took the call',
+  ai_failed: 'AI had a problem',
 }
 export const callLabel = (status: string) => CALLS[status] ?? status.replace(/[_-]/g, ' ')
 export const smsLabel = (status: string) => SMS[status] ?? status
