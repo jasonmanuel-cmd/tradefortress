@@ -8,6 +8,8 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // Clears the fixed top bar on /crm pages (pt-22).
+      spacing: { 22: '5.5rem' },
       colors: {
         background: '#0a0e1a',
         'card-bg': 'rgba(255,255,255,0.05)',

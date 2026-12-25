@@ -49,8 +49,8 @@ export default function PrivacyPage() {
             and pipeline status.
           </li>
           <li>
-            <strong>Message content:</strong> the SMS templates you configure and the delivery status
-            of messages sent to callers. We do not record call audio.
+            <strong>Message content:</strong> the SMS templates you configure, the texts exchanged
+            between callers and your business number, and the delivery status of messages sent to callers. We do not record call audio.
           </li>
           <li>
             <strong>Job and document records:</strong> customers, jobs, permits, proposals, material

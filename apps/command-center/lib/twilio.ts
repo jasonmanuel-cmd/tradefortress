@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { GOODBYE_MESSAGE, RING_SECONDS, type MissedCall } from './missed-call.ts'
+import { GOODBYE_MESSAGE, RING_SECONDS, withPhotoNote, type IncomingText, type MissedCall } from './missed-call.ts'
 
 // Backup carrier. Same behavior as the Telnyx flow, but Twilio asks our webhook
 // what to do and we answer with TwiML instead of sending commands.
@@ -54,6 +54,18 @@ const twiml = (body: string) => `<?xml version="1.0" encoding="UTF-8"?><Response
 export const HANG_UP = twiml('<Hangup/>')
 export const REJECT = twiml('<Reject/>')
 export const SAY_GOODBYE = twiml(`<Say language="en-US">${xml(GOODBYE_MESSAGE)}</Say><Hangup/>`)
+
+/** Accepts a text without Twilio replying on its own. */
+export const NO_REPLY = twiml('')
+
+/** A customer's text from a Twilio webhook, or null for anything else. */
+export function parseTwilioText(params: URLSearchParams): IncomingText | null {
+  const id = params.get('MessageSid')
+  const from = params.get('From')
+  const to = params.get('To')
+  if (!id || !from || !to || params.has('CallSid')) return null
+  return { id, from, to, text: withPhotoNote(params.get('Body') ?? '', Number(params.get('NumMedia')) || 0) }
+}
 
 export type TwilioStep = 'after' | 'leg' | 'voicemail'
 

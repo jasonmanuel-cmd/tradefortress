@@ -2,11 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdmin } from '@/lib/db-admin'
 import { decodeState, encodeState } from '@/lib/missed-call'
 import { findNumber, handleMissed } from '@/lib/missed-call-lead'
+import { handleReply } from '@/lib/text-replies'
 import {
   HANG_UP,
+  NO_REPLY,
   REJECT,
   SAY_GOODBYE,
   missedByTwilio,
+  parseTwilioText,
   ringOwnerTwiml,
   sendTwilioSms,
   twilioSid,
@@ -65,6 +68,17 @@ export async function POST(req: NextRequest) {
     }
     if (step !== 'after') return new NextResponse(null, { status: 204 })
     return reply(call ? SAY_GOODBYE : HANG_UP)
+  }
+
+  const message = parseTwilioText(params)
+  if (message) {
+    try {
+      await handleReply(db, message, send)
+      return reply(NO_REPLY)
+    } catch (err) {
+      console.error('Twilio text was not handled:', err)
+      return NextResponse.json({ error: 'Internal error.' }, { status: 500 })
+    }
   }
 
   // A new incoming call.

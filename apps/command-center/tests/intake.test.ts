@@ -72,3 +72,31 @@ test('asking for a person ends the questions, but "call me after 5" is an answer
   assert.equal(early.sent.length, 2)
   assert.equal(run('Leak', '93308', 'Today', 'Dana, call me after 5').state.answers.contact, 'Dana, call me after 5')
 })
+
+test('stays quiet on words the carrier answers', () => {
+  for (const word of ['HELP', 'info', 'START', 'unstop']) {
+    const { state, sent } = run(word)
+    assert.equal(sent.length, 1, word)
+    assert.equal(state.status, 'asking')
+    assert.deepEqual(state.answers, {})
+  }
+  assert.equal(run('Leak', 'STOP', 'START', 'hello').sent.length, 2)
+  assert.equal(run('Leak', 'STOP', 'START').state.status, 'done')
+})
+
+test('"hi" or "who is this" is not saved as the job', () => {
+  for (const line of ['Hi', 'who is this?', "who's this", 'Yes']) {
+    const { state, sent } = run(line, 'Panel upgrade')
+    assert.equal(state.answers.job, 'Panel upgrade', line)
+    assert.match(sent[1], /This is Miller Electric/)
+  }
+})
+
+test('every text uses plain characters, so carriers bill it as one', () => {
+  for (const line of ['Leak', 'how much?', 'hi', 'smell gas', 'call me']) {
+    for (const sms of run(line, 'how much?', '93308', 'Today', 'Dana').sent) {
+      assert.match(sms, /^[\x20-\x7e]+$/)
+      assert.ok(sms.length <= 160, sms)
+    }
+  }
+})
