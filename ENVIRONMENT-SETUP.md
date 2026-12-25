@@ -31,6 +31,8 @@ Set:
 
 Point the applicable voice and messaging webhooks to the deployed Trade Fortress endpoints. Test missed-call behavior, delivery status, STOP handling, duplicate webhooks, and retries before connecting a customer number.
 
+SignalWire is an optional alternative for calls, native AI reception, and SMS. See [SignalWire setup](apps/command-center/SIGNALWIRE-SETUP.md) for its signing key, API credentials, number handlers, and AI modes. Existing Telnyx/Twilio numbers can stay on their current webhooks.
+
 ### 3. Resend and domain email
 
 Create a Resend account, verify a sending domain, and publish the required DNS records.

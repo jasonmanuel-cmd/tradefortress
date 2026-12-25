@@ -15,8 +15,9 @@ billing. The production web application lives in `apps/command-center`.
 - **Admin** — client provisioning, payments, analytics, and the module/service orchestrator.
 - **Billing** — Stripe Checkout, billing portal, signed webhook processing, and a daily
   trial-expiry cron.
-- **Missed-call webhook** — signature-verified Telnyx events that log leads and send the
-  configured auto-reply.
+- **Missed-call webhook** — signature-verified Telnyx/Twilio forwarding and SMS, plus an
+  optional SignalWire integration for missed-call text-back and AI phone reception. See
+  [SignalWire setup](apps/command-center/SIGNALWIRE-SETUP.md).
 
 ## Quick start
 
@@ -37,6 +38,7 @@ clear "not configured" error until their environment variables are set.
 ```bash
 cd apps/command-center
 npm run lint                   # next typegen + TypeScript
+npm test                       # unit tests, including SignalWire call/SMS logic
 npm run build
 npm run start -- -p 3001
 SMOKE_BASE_URL=http://127.0.0.1:3001 npm run smoke
@@ -54,8 +56,9 @@ CI runs the same typecheck, build, and smoke suite on every pull request
 3. Add the variables from `apps/command-center/.env.example` to Vercel's encrypted
    environment settings. Never expose service-role, Telnyx, Resend, Stripe, or cron
    secrets with a `NEXT_PUBLIC_` prefix.
-4. Point the Stripe webhook at `https://<domain>/api/webhooks/stripe` and the Telnyx
-   webhook at `https://<domain>/api/webhook/missed-call`.
+4. Point the Stripe webhook at `https://<domain>/api/webhooks/stripe`. For telephony, use
+   `/api/webhook/missed-call` for Telnyx, `/api/webhook/twilio` for Twilio, or
+   `/api/webhook/signalwire` for SignalWire calling and messaging.
 5. Set `CRON_SECRET` so the daily trial-expiry cron in `vercel.json` is authenticated.
 6. After deploying, check `https://<domain>/api/health` returns `200` with
    `"status":"ok"`.

@@ -1,3 +1,5 @@
+import type { ReceptionistDetails, ReceptionistMode } from './receptionist'
+
 // Shared row types for the command center.
 
 export type Lead = {
@@ -54,6 +56,7 @@ export type TelephonyConfig = {
   provisioned_phone_number: string
   forwarding_phone_number: string
   carrier_sid: string | null
+  receptionist_mode?: ReceptionistMode
   is_active: boolean
   updated_at: string
 }
@@ -70,8 +73,10 @@ export type LeadLog = {
   id: string
   client_id: string
   customer_phone: string
-  call_status: 'no-answer' | 'busy'
-  sms_sent_status: 'pending' | 'sent' | 'failed' | 'dispatched'
+  call_status: string
+  sms_sent_status: string
+  ai_handled?: boolean
+  ai_details?: ReceptionistDetails
   status: 'new' | 'called_back' | 'quoted' | 'booked' | 'lost'
   contact_name: string | null
   notes: string | null

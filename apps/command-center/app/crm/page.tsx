@@ -327,11 +327,12 @@ export default function CrmDashboard() {
                         <span>{formatPhone(lead.customer_phone)}</span>
                         <span>·</span>
                         <span>{timeAgo(lead.timestamp)}</span>
+                        {lead.ai_handled && <><span>·</span><span style={{ color: C.purple }}>AI receptionist</span></>}
                         {lead.sms_sent_status !== 'dispatched' && (
                           <>
                             <span>·</span>
                             <span style={{ color: lead.sms_sent_status === 'failed' ? '#FF6B6B' : C.cyan }}>
-                              SMS: {lead.sms_sent_status}
+                              SMS: {(lead.sms_sent_status || 'pending').replace(/_/g, ' ')}
                             </span>
                           </>
                         )}

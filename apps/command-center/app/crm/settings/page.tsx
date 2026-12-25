@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getBrowserSession, signOut } from '@/lib/auth-browser'
 import { formatPhone } from '@/lib/utils'
+import { RECEPTIONIST_LABELS, RECEPTIONIST_MODES, receptionistMode, type ReceptionistMode } from '@/lib/receptionist'
 import Navbar from '@/components/Navbar'
 
 const COLORS = {
@@ -33,6 +34,10 @@ export default function CrmSettings() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
+  const [mode, setMode] = useState<ReceptionistMode>('off')
+  const [modeSaving, setModeSaving] = useState(false)
+  const [modeSaved, setModeSaved] = useState(false)
+  const [modeError, setModeError] = useState('')
   const [signingOut, setSigningOut] = useState(false)
 
   const fetchData = useCallback(async () => {
@@ -50,6 +55,7 @@ export default function CrmSettings() {
       forwarding: data.telephony?.forwarding_phone_number,
     })
     setSmsBody(data.template?.sms_body ?? '')
+    setMode(receptionistMode(data.telephony?.receptionist_mode))
     setLoading(false)
   }, [router])
 
@@ -67,6 +73,16 @@ export default function CrmSettings() {
     if (!res.ok) { const d = await res.json(); setError(d.error) }
     else { setSaved(true); setTimeout(() => setSaved(false), 2500) }
     setSaving(false)
+  }
+
+  const handleModeSave = async () => {
+    setModeSaving(true); setModeError(''); setModeSaved(false)
+    try {
+      const res = await fetch('/api/client/template', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receptionist_mode: mode }) })
+      if (!res.ok) { const data = await res.json(); setModeError(data.error || 'Could not save the receptionist setting.'); return }
+      setModeSaved(true); setTimeout(() => setModeSaved(false), 2500)
+    } catch { setModeError('Network error. Please try again.') }
+    finally { setModeSaving(false) }
   }
 
   const handleSignOut = async () => {
@@ -117,6 +133,24 @@ export default function CrmSettings() {
           <p style={{ fontSize: '12px', color: COLORS.muted, margin: '12px 0 0' }}>
             Customers call your tracking number. If you miss it, they get your auto-SMS and the lead appears in your CRM.
           </p>
+        </div>
+
+        <div style={{ ...PANEL, marginBottom: '16px' }}>
+          <h2 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 600, color: COLORS.cyan }}>AI Receptionist</h2>
+          <p style={{ fontSize: '13px', color: COLORS.muted, margin: '0 0 12px' }}>
+            AI modes require a SignalWire tracking number. The owner can still take calls; if no person answers, callers can get a text back.
+          </p>
+          <label htmlFor="receptionist-mode" style={{ color: COLORS.muted, fontSize: '13px' }}>Call handling</label>
+          <select id="receptionist-mode" value={mode} onChange={e => setMode(e.target.value as ReceptionistMode)} style={{ ...INPUT, marginTop: '6px' }}>
+            {RECEPTIONIST_MODES.map(value => <option key={value} value={value}>{RECEPTIONIST_LABELS[value]}</option>)}
+          </select>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '12px' }}>
+            <button onClick={handleModeSave} disabled={modeSaving || !phone.provisioned} style={{ padding: '10px 24px', borderRadius: '10px', fontSize: '14px', fontWeight: 700, border: 'none', cursor: modeSaving || !phone.provisioned ? 'not-allowed' : 'pointer', background: COLORS.cyan, color: '#050814' }}>
+              {modeSaving ? 'Saving…' : 'Save Call Handling'}
+            </button>
+            {modeSaved && <span style={{ color: COLORS.green, fontSize: '13px' }}>Saved ✓</span>}
+            {modeError && <span role="alert" style={{ color: '#FF8A8A', fontSize: '13px' }}>{modeError}</span>}
+          </div>
         </div>
 
         {/* Plan & billing */}

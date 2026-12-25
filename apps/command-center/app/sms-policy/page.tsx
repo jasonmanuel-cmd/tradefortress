@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/sms-policy' },
 }
 
-const EFFECTIVE = 'October 19, 2026'
+const EFFECTIVE = 'December 25, 2026'
 
 export default function SmsPolicyPage() {
   return (
@@ -36,8 +36,9 @@ export default function SmsPolicyPage() {
           A message is only sent after the recipient places a call to a business phone number
           connected to Trade Fortress and the call is not answered. Placing a call to that number and
           not reaching a person is treated as an inquiry, and the automated reply is a direct response
-          to that inquiry. We do not buy, rent, or import phone lists, and we do not send marketing
-          broadcasts through this program.
+          to that inquiry. If a business enables AI-first reception, the AI is not a human answer;
+          the same missed-call inquiry reply may apply when no person is reached. We do not buy,
+          rent, or import phone lists, and we do not send marketing broadcasts through this program.
         </p>
         <p className="mt-2">
           When a business uses the public demo on our website, the visitor enters their own mobile

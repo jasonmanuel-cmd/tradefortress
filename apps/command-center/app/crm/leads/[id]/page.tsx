@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation'
 import { getBrowserSession } from '@/lib/auth-browser'
 import type { LeadLog } from '@/lib/types'
 import { formatPhone, timeAgo } from '@/lib/utils'
+import { hasReceptionistDetails, receptionistDetails } from '@/lib/receptionist'
 import Navbar from '@/components/Navbar'
 
 const COLORS = {
@@ -91,6 +92,7 @@ export default function LeadDetailPage() {
   if (!lead) return null
 
   const statusMeta = STATUS_META[lead.status ?? 'new'] ?? STATUS_META.new
+  const aiDetails = receptionistDetails(lead.ai_details)
 
   return (
     <div className="min-h-screen" style={{ background: COLORS.bg }}>
@@ -139,12 +141,26 @@ export default function LeadDetailPage() {
         <div style={{ ...PANEL, marginBottom: '16px' }}>
           <h2 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 600, color: COLORS.cyan }}>Call Info</h2>
           <div style={{ display: 'grid', gap: '8px', fontSize: '14px' }}>
-            <div><span style={{ color: COLORS.muted }}>Call Status:</span> <span style={{ color: COLORS.text, textTransform: 'capitalize' }}>{lead.call_status}</span></div>
-            <div><span style={{ color: COLORS.muted }}>SMS Status:</span> <span style={{ color: COLORS.text, textTransform: 'capitalize' }}>{lead.sms_sent_status}</span></div>
+            <div><span style={{ color: COLORS.muted }}>Call Status:</span> <span style={{ color: COLORS.text, textTransform: 'capitalize' }}>{(lead.call_status || 'unknown').replace(/_/g, ' ')}</span></div>
+            <div><span style={{ color: COLORS.muted }}>SMS Status:</span> <span style={{ color: COLORS.text, textTransform: 'capitalize' }}>{(lead.sms_sent_status || 'pending').replace(/_/g, ' ')}</span></div>
             <div><span style={{ color: COLORS.muted }}>Received:</span> <span style={{ color: COLORS.text }}>{new Date(lead.timestamp).toLocaleString()}</span></div>
             {lead.called_back_at && <div><span style={{ color: COLORS.muted }}>Called Back:</span> <span style={{ color: COLORS.green }}>{new Date(lead.called_back_at).toLocaleString()}</span></div>}
           </div>
         </div>
+
+        {hasReceptionistDetails(aiDetails) && <div style={{ ...PANEL, marginBottom: '16px' }}>
+          <h2 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 600, color: COLORS.cyan }}>AI Receptionist Summary</h2>
+          <div style={{ display: 'grid', gap: '8px', fontSize: '14px' }}>
+            {aiDetails.job && <div><span style={{ color: COLORS.muted }}>Job:</span> {aiDetails.job}</div>}
+            {aiDetails.area && <div><span style={{ color: COLORS.muted }}>Area:</span> {aiDetails.area}</div>}
+            {aiDetails.timing && <div><span style={{ color: COLORS.muted }}>Timing:</span> {aiDetails.timing}</div>}
+            {aiDetails.callback_time && <div><span style={{ color: COLORS.muted }}>Callback time:</span> {aiDetails.callback_time}</div>}
+            {aiDetails.callback_phone && <div><span style={{ color: COLORS.muted }}>Callback number:</span> {formatPhone(aiDetails.callback_phone)}</div>}
+            {aiDetails.callback_requested && <div style={{ color: COLORS.green }}>Callback requested</div>}
+            {aiDetails.urgent && <div style={{ color: '#FF8A8A' }}>Marked urgent by the caller</div>}
+            {aiDetails.summary && <div><span style={{ color: COLORS.muted }}>Summary:</span> {aiDetails.summary}</div>}
+          </div>
+        </div>}
 
         <div style={{ ...PANEL, marginBottom: '16px' }}>
           <h2 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 600, color: COLORS.cyan }}>Contact Name</h2>

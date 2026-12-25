@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAdmin } from '@/lib/db-admin'
 import { TRIALS_OPEN } from '@/lib/trials'
+import { signalwireMessagingReady } from '@/lib/signalwire'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -32,8 +33,10 @@ export async function GET() {
     database,
     messaging: Boolean(
       (process.env.TELNYX_API_KEY && process.env.TELNYX_PUBLIC_KEY) ||
-        (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN),
+        (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) || signalwireMessagingReady(),
     ),
+    signalwire_voice: Boolean(process.env.SIGNALWIRE_SIGNING_KEY),
+    signalwire_messaging: signalwireMessagingReady(),
     email: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
     billing: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET),
     self_serve_signup: TRIALS_OPEN && Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET),
