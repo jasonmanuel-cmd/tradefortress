@@ -2,7 +2,8 @@
 // owner calls. Every word we send is written here: nothing is generated, so it
 // cannot invent a price, a promise or an appointment.
 //
-// Not connected to live texting yet. /demo runs it in the browser.
+// lib/text-replies.ts runs it on real texts for numbers with ask_questions on.
+// /demo runs it in the browser.
 
 export type Field = 'job' | 'area' | 'when' | 'contact'
 
@@ -23,16 +24,19 @@ export const QUESTIONS: readonly { field: Field; ask: string }[] = [
   { field: 'job', ask: 'What do you need help with?' },
   { field: 'area', ask: 'What city or zip code is the job in?' },
   { field: 'when', ask: 'How soon do you need it done?' },
-  { field: 'contact', ask: 'Last one: what’s your name, and when is a good time to call?' },
+  { field: 'contact', ask: "Last one: what's your name, and when is a good time to call?" },
 ]
 
 /** Opener, three more questions, one repeat, one sign-off. */
 export const MAX_TEXTS = QUESTIONS.length + 2
 
-const OPT_OUT = /^(stop|stopall|stop all|unsubscribe|cancel|end|quit|revoke|optout|opt out)[.!]*$/i
+const OPT_OUT = /^(stop|stopall|stop all|unsubscribe|cancel|end|quit|revoke|optout|opt out|opt-out)[.!]*$/i
+const OPT_IN = /^(start|unstop)[.!]*$/i
+const HELP = /^(help|info)[.!]*$/i
 const DANGER =
   /\b(gas leak|leaking gas|smell(s|ing)?( like)? gas|carbon monoxide|electrocuted|sparks|sparking|smoke(?! ?(detector|alarm))|smoking|fire(?! ?(alarm|place|pit|extinguisher|sprinkler|door|damper|wall)))\b/i
 const WANTS_PERSON = /\b(real person|a person|a human|speak (to|with)|talk (to|with)|just call|call me)\b/i
+const SMALL_TALK = /^((hi|hello|hey|yo|yes|yeah|ok|okay|hola|good (morning|afternoon|evening))( there)?|who('|’)?s? (is )?this)[\s.!?]*$/i
 const ASKS_SOMETHING = /\?|^(how much|how long|do you|are you|can you|what does|what do you)\b/i
 
 export function startIntake(businessName: string): { state: Intake; reply: string } {
@@ -43,12 +47,27 @@ export function startIntake(businessName: string): { state: Intake; reply: strin
   }
 }
 
+/** Words the phone carrier answers for us. We stay quiet on all of them. */
+export function carrierKeyword(text: string): 'stop' | 'start' | 'help' | null {
+  const message = text.trim().replace(/\s+/g, ' ')
+  if (OPT_OUT.test(message)) return 'stop'
+  if (OPT_IN.test(message)) return 'start'
+  return HELP.test(message) ? 'help' : null
+}
+
+/** Keeps listening for the owner without asking anything. */
+export function quietIntake(state: Intake): Intake {
+  return state.status === 'asking' ? { ...state, status: 'done' } : state
+}
+
 /** Takes one customer text. A null reply means we stay quiet. */
 export function answerIntake(state: Intake, text: string): { state: Intake; reply: string | null } {
   const message = text.trim().replace(/\s+/g, ' ').slice(0, 500)
-  if (!message || state.status === 'stopped') return { state, reply: null }
-  // The carrier sends its own opt-out confirmation.
-  if (OPT_OUT.test(message)) return { state: { ...state, status: 'stopped' }, reply: null }
+  const keyword = carrierKeyword(message)
+  if (keyword === 'stop') return { state: { ...state, status: 'stopped' }, reply: null }
+  // Opting back in lets the owner text again. It does not restart the questions.
+  if (keyword === 'start' && state.status === 'stopped') return { state: { ...state, status: 'done' }, reply: null }
+  if (!message || keyword || state.status === 'stopped') return { state, reply: null }
 
   const keepForOwner = [...state.forOwner, message]
   if (DANGER.test(message) && !state.urgent) {
@@ -68,6 +87,10 @@ export function answerIntake(state: Intake, text: string): { state: Intake; repl
       state: { ...state, status: 'done', forOwner: keepForOwner },
       reply: `Will do. ${state.business} has your number and will call you.`,
     }
+  }
+
+  if (field === 'job' && !state.detoured && SMALL_TALK.test(message)) {
+    return { state: { ...state, detoured: true }, reply: `This is ${state.business}, getting back to your call. ${QUESTIONS[0].ask}` }
   }
 
   // "How much for a water heater?" already says what the job is. After that, a

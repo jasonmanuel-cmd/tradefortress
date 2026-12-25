@@ -54,6 +54,7 @@ type Tab = typeof TABS[number]
 interface ClientTelephony {
   id: string; provisioned_phone_number: string
   forwarding_phone_number: string; is_active: boolean
+  ask_questions?: boolean
 }
 interface ClientRecord {
   id: string; business_name: string; owner_name: string | null
@@ -239,6 +240,16 @@ function ClientsPanel() {
                   <td style={{ padding: '14px 12px' }}>
                     <div style={{ fontWeight: 600, color: C.text }}>{c.business_name}</div>
                     {c.owner_name && <div style={{ fontSize: '11px', color: C.muted }}>{c.owner_name}</div>}
+                    {typeof c.telephony[0]?.ask_questions === 'boolean' && (
+                      <label style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '6px', fontSize: '12px', color: C.muted, cursor: 'pointer' }}>
+                        <input type="checkbox" checked={c.telephony[0].ask_questions}
+                          onChange={e => {
+                            if (e.target.checked && !confirm(`Turn on follow-up questions for ${c.business_name}? Only do this once the carrier has approved texts that ask questions.`)) return
+                            handleUpdate(c.id, { ask_questions: e.target.checked ? 'on' : 'off' })
+                          }} />
+                        Ask follow-up questions
+                      </label>
+                    )}
                   </td>
                   <td style={{ padding: '14px 12px', color: C.muted, fontSize: '12px' }}>{c.email}</td>
                   <td style={{ padding: '14px 12px', textAlign: 'center' }}>

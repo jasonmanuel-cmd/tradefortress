@@ -6,11 +6,13 @@ import {
   RING_SECONDS,
   decideCallAction,
   encodeState,
+  parseTelnyxText,
   verifyTelnyxSignature,
   type CallAction,
   type MissedCall,
 } from '@/lib/missed-call'
 import { findNumber, handleMissed } from '@/lib/missed-call-lead'
+import { handleReply } from '@/lib/text-replies'
 import { callCommand, sendSms, telnyxKey } from '@/lib/telnyx'
 import { normalizeUsPhone } from '@/lib/validation'
 
@@ -93,8 +95,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON.' }, { status: 400 })
   }
 
+  const message = parseTelnyxText(raw)
   const action = decideCallAction(raw)
   try {
+    if (message) return ok(await handleReply(db, message, telnyxKey() ? sendSms : null))
     switch (action.type) {
       case 'ring-owner':
         return await ringOwner(db, action)

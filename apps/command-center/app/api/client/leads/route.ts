@@ -5,6 +5,7 @@ import { getClientRecord } from '@/lib/session'
 import { cleanMultiline, cleanText, oneOf } from '@/lib/validation'
 import { getAuthUser } from '@/lib/session'
 import { requireDb } from '@/lib/db-admin'
+import { textsByLead } from '@/lib/lead-texts'
 
 const LEAD_STATUSES = ['new', 'called_back', 'quoted', 'booked', 'lost'] as const
 
@@ -35,7 +36,9 @@ export async function GET() {
     return jsonError('Could not load leads. Please refresh and try again.', 500)
   }
 
-  return noStore(NextResponse.json({ leads: leads ?? [] }))
+  const texts = await textsByLead(getAdmin(), user.id)
+  const rows = (leads ?? []).map((lead) => ({ ...lead, texts: texts[lead.id] ?? null }))
+  return noStore(NextResponse.json({ leads: rows }))
 }
 
 export async function PATCH(req: NextRequest) {

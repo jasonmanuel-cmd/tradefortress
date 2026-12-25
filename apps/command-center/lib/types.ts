@@ -66,16 +66,25 @@ export type TextTemplate = {
   updated_at: string
 }
 
+export type LeadTexts = {
+  status: 'asking' | 'done' | 'stopped'
+  answers: { job?: string; area?: string; when?: string; contact?: string }
+  for_owner: string[]
+  urgent: boolean
+  messages?: { id: string; direction: 'in' | 'out'; body: string; sent_ok: boolean; created_at: string }[]
+}
+
 export type LeadLog = {
   id: string
   client_id: string
   customer_phone: string
-  call_status: 'no-answer' | 'busy'
-  sms_sent_status: 'pending' | 'sent' | 'failed' | 'dispatched'
+  call_status: string
+  sms_sent_status: string
   status: 'new' | 'called_back' | 'quoted' | 'booked' | 'lost'
   contact_name: string | null
   notes: string | null
   called_back_at: string | null
   timestamp: string
   updated_at: string | null
+  texts?: LeadTexts | null
 }

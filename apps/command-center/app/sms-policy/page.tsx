@@ -22,8 +22,8 @@ export default function SmsPolicyPage() {
         <dl className="mt-3 grid gap-2">
           <div><dt className="font-bold" style={{ color: '#243B53' }}>Program name</dt><dd>Trade Fortress Missed-Call Text-Back</dd></div>
           <div><dt className="font-bold" style={{ color: '#243B53' }}>Operator</dt><dd>Chaotically Organized AI, Bakersfield, California</dd></div>
-          <div><dt className="font-bold" style={{ color: '#243B53' }}>Message types</dt><dd>One automatic reply after a missed call, optional follow-up about the appointment or estimate, and account notifications for the business owner.</dd></div>
-          <div><dt className="font-bold" style={{ color: '#243B53' }}>Message frequency</dt><dd>Replies are triggered by your call. Typically one message per missed call, with a maximum of four messages in a 30-day period for the same conversation.</dd></div>
+          <div><dt className="font-bold" style={{ color: '#243B53' }}>Message types</dt><dd>One automatic reply after a missed call, up to four short follow-up questions if the business uses them and you reply, and account notifications for the business owner.</dd></div>
+          <div><dt className="font-bold" style={{ color: '#243B53' }}>Message frequency</dt><dd>Messages are triggered by your call. One message per missed call, and no more than one every 12 hours if you keep calling. If the business uses follow-up questions and you reply, up to six messages in total for that conversation.</dd></div>
           <div><dt className="font-bold" style={{ color: '#243B53' }}>Cost</dt><dd>Trade Fortress does not charge the recipient. Message and data rates from your mobile carrier may apply.</dd></div>
           <div><dt className="font-bold" style={{ color: '#243B53' }}>Opt out</dt><dd>Reply <strong>STOP</strong> to any message. Reply <strong>HELP</strong> for help.</dd></div>
           <div><dt className="font-bold" style={{ color: '#243B53' }}>Support</dt><dd>support@coaibakersfield.com</dd></div>
@@ -67,7 +67,8 @@ export default function SmsPolicyPage() {
           {[
             'Hi, this is Northgate Electric. Sorry we missed your call — what can we help you with today? Reply STOP to opt out.',
             'Trade Fortress demo: This is a one-time example of the missed-call reply. No subscription was created. Reply STOP to opt out.',
-            'Thanks! We have your request and will call you back shortly. Reply STOP to opt out.',
+            'Hi, this is Northgate Electric. Sorry we missed your call! What do you need help with? Reply STOP to opt out.',
+            'Got it. What city or zip code is the job in?',
           ].map((message) => (
             <p key={message} className="rounded-2xl bg-white p-4 text-sm" style={{ border: '1px solid rgba(23,63,107,0.16)' }}>
               {message}
