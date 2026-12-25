@@ -61,7 +61,9 @@ finished before a paid launch.
 | Default text | The fallback message now carries opt-out language. Telnyx keeps the STOP list per messaging profile. |
 | Next.js | 16.4.2 → 16.5.3: 16.4.2 is inside the advisory range for 16.0.0–16.4.4 and its build stops with `SecurityFatalError`. |
 
-Still unverified until a real call: that the Telnyx number forwards to the owner's phone and that a missed forwarded call reaches this webhook as one of the causes above.
+Call forwarding was missing until December 25, 2026: the webhook heard missed calls but nothing rang the owner's phone. It
+now transfers each call to the forwarding number, texts on a miss or voicemail, and ends the call politely. Tested with
+simulated Telnyx events only. A real call is still needed: see `TELNYX-SETUP.md`.
 
 ## 2. Launch blockers that require credentials or a human
 

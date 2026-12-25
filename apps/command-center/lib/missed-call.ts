@@ -15,38 +15,120 @@ export const MISSED_HANGUP_CAUSES = new Set([
   'originator_cancel',
 ])
 
-export const DEFAULT_MISSED_CALL_SMS =
-  "Sorry we missed your call! We'll call you back shortly. Reply STOP to opt out."
+// Carriers expect the first text to name the business it comes from.
+export function defaultMissedCallSms(businessName: unknown): string {
+  const name = typeof businessName === 'string' ? businessName.trim().replace(/\s+/g, ' ').slice(0, 60) : ''
+  const intro = name ? `Hi, this is ${name}. Sorry we missed your call!` : 'Sorry we missed your call!'
+  return `${intro} We'll call you back shortly. Reply STOP to opt out.`
+}
+
+// Shorter than a typical cell voicemail pickup, so an unanswered call usually
+// ends here as a miss. Voicemail that picks up sooner is caught by machine
+// detection instead.
+export const RING_SECONDS = 20
+
+// Says nothing about a text: the caller may have opted out or been texted today.
+export const GOODBYE_MESSAGE =
+  "Sorry, we can't get to the phone right now. We'll call you back as soon as we can. Goodbye."
 
 // A caller who rings three times in ten minutes should get one text, not three.
 export const REPEAT_TEXT_WINDOW_HOURS = 12
-
-export type MissedCallEvent = {
-  eventId: string | null
-  from: string | null
-  to: string | null
-  hangupCause: string | null
-  isMissed: boolean
-}
 
 export function isMissedHangup(cause: unknown): boolean {
   return typeof cause === 'string' && MISSED_HANGUP_CAUSES.has(cause.trim().toLowerCase())
 }
 
-export function parseHangupEvent(body: unknown): MissedCallEvent | null {
-  if (!body || typeof body !== 'object' || !('data' in body)) return null
-  const data = (body as { data?: unknown }).data
-  if (!data || typeof data !== 'object') return null
-  const event = data as { id?: unknown; event_type?: unknown; payload?: unknown }
-  if (event.event_type !== 'call.hangup' || !event.payload || typeof event.payload !== 'object') return null
-  const payload = event.payload as { from?: unknown; to?: unknown; hangup_cause?: unknown }
-  const hangupCause = typeof payload.hangup_cause === 'string' ? payload.hangup_cause : null
-  return {
-    eventId: typeof event.id === 'string' && event.id.length <= 128 ? event.id : null,
-    from: typeof payload.from === 'string' ? payload.from : null,
-    to: typeof payload.to === 'string' ? payload.to : null,
-    hangupCause,
-    isMissed: isMissedHangup(hangupCause),
+// Attached to the legs we create, so their later events can be matched back to
+// the customer's call. Telnyx returns it untouched inside a signed webhook.
+export type LegState =
+  | { leg: 'owner'; callerCall: string; from: string; to: string }
+  | { leg: 'goodbye' }
+
+export function encodeState(state: LegState): string {
+  return Buffer.from(JSON.stringify(state)).toString('base64')
+}
+
+export function decodeState(value: unknown): LegState | null {
+  if (typeof value !== 'string' || !value) return null
+  try {
+    const s = JSON.parse(Buffer.from(value, 'base64').toString('utf8'))
+    if (s?.leg === 'goodbye') return { leg: 'goodbye' }
+    if (s?.leg === 'owner' && [s.callerCall, s.from, s.to].every((v) => typeof v === 'string' && v)) {
+      return { leg: 'owner', callerCall: s.callerCall, from: s.from, to: s.to }
+    }
+  } catch {
+    // Not our state.
+  }
+  return null
+}
+
+export type MissedCall = {
+  /** Same for both legs of one phone call, so one call is one lead. */
+  dedupeKey: string | null
+  from: string
+  to: string
+  cause: string
+  /** Set when the customer may still be on the line and needs an ending. */
+  callerCall: string | null
+}
+
+export type CallAction =
+  | { type: 'ring-owner'; callerCall: string; from: string; to: string; dedupeKey: string | null }
+  | { type: 'missed'; call: MissedCall }
+  | { type: 'speak-goodbye'; callerCall: string }
+  | { type: 'hang-up'; callerCall: string }
+  | { type: 'ignore' }
+
+const text = (value: unknown) => (typeof value === 'string' && value ? value : null)
+
+/** Turns one Telnyx call event into the one thing we should do about it. */
+export function decideCallAction(body: unknown): CallAction {
+  const ignore: CallAction = { type: 'ignore' }
+  const data = (body as { data?: Record<string, unknown> } | null)?.data
+  const payload = data?.payload as Record<string, unknown> | undefined
+  if (!data || typeof data !== 'object' || !payload || typeof payload !== 'object') return ignore
+
+  const call = text(payload.call_control_id)
+  const from = text(payload.from)
+  const to = text(payload.to)
+  const state = decodeState(payload.client_state)
+  const session = text(payload.call_session_id)
+  const eventId = text(data.id)
+  const rawKey = session ? `call:${session}` : eventId
+  const dedupeKey = rawKey && rawKey.length <= 128 ? rawKey : null
+
+  switch (data.event_type) {
+    case 'call.initiated':
+      if (payload.direction !== 'incoming' || !call || !from || !to) return ignore
+      return { type: 'ring-owner', callerCall: call, from, to, dedupeKey }
+
+    case 'call.machine.detection.ended':
+      // The owner's voicemail answered. Leave the customer connected so they
+      // can still leave a message.
+      if (state?.leg !== 'owner' || payload.result !== 'machine') return ignore
+      return { type: 'missed', call: { dedupeKey, from: state.from, to: state.to, cause: 'voicemail', callerCall: null } }
+
+    case 'call.hangup': {
+      const cause = text(payload.hangup_cause)?.trim().toLowerCase() ?? null
+      if (state?.leg === 'goodbye' || !cause) return ignore
+      if (state?.leg === 'owner') {
+        if (!isMissedHangup(cause) && cause !== 'not_found') return ignore
+        // originator_cancel: the customer already hung up.
+        const callerCall = cause === 'originator_cancel' ? null : state.callerCall
+        return { type: 'missed', call: { dedupeKey, from: state.from, to: state.to, cause, callerCall } }
+      }
+      if (!isMissedHangup(cause) || !from || !to) return ignore
+      return { type: 'missed', call: { dedupeKey, from, to, cause, callerCall: null } }
+    }
+
+    case 'call.answered':
+      return state?.leg === 'goodbye' && call ? { type: 'speak-goodbye', callerCall: call } : ignore
+
+    case 'call.speak.ended':
+      return state?.leg === 'goodbye' && call ? { type: 'hang-up', callerCall: call } : ignore
+
+    default:
+      return ignore
   }
 }
 
