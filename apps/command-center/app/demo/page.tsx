@@ -1,11 +1,39 @@
-const cards = [
-  ['Missed calls', '7', '2 need follow-up', '#FFD700'], ['Active leads', '12', '$45K estimated pipeline', '#00FF88'],
-  ['Open jobs', '8', '3 scheduled this week', '#00E5FF'], ['Credentials', '92%', 'Insurance expires in 18 days', '#A855F7'],
-]
+import Link from 'next/link'
+import { fontVars } from '../missed-call-text-back/fonts'
+import page from '../missed-call-text-back/page.module.css'
+import { SCORECARD_URL } from '@/lib/trials'
+import IntakeDemo from './IntakeDemo'
+import s from './demo.module.css'
 
 export default function DemoPage() {
-  return <main className="min-h-screen px-5 py-10" style={{ background: '#050814', color: '#E2E8F0' }}><div className="max-w-6xl mx-auto"><div className="flex justify-between gap-4 items-start flex-wrap"><div><p className="text-xs uppercase tracking-[.18em] font-bold" style={{ color: '#FFD700' }}>Working prototype · Sample data</p><h1 className="text-4xl font-bold mt-2">Trade Fortress Command Center</h1><p className="mt-2" style={{ color: '#94A3B8' }}>Miller Electric · Bakersfield, CA</p></div><a href="/signon" className="rounded-xl px-5 py-3 font-bold" style={{ background: '#FFD700', color: '#050814' }}>Client sign in</a></div>
-    <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-8">{cards.map(([label,value,detail,accent]) => <article key={label} className="rounded-2xl p-5" style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.08)' }}><p className="text-xs uppercase tracking-wider" style={{ color: '#94A3B8' }}>{label}</p><p className="text-4xl font-bold mt-2" style={{ color: accent }}>{value}</p><p className="text-sm mt-2" style={{ color: '#94A3B8' }}>{detail}</p></article>)}</section>
-    <section className="grid md:grid-cols-2 gap-4 mt-5"><article className="rounded-2xl p-6" style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.08)' }}><h2 className="text-xl font-bold">Today’s field work</h2><div className="mt-4 space-y-3">{['Panel upgrade · 8:00 AM · Scheduled','Warehouse lighting · Permit approved','Smith residence · Proposal sent'].map(item => <p key={item} className="rounded-xl p-3" style={{ background: 'rgba(255,255,255,.04)' }}>{item}</p>)}</div></article><article className="rounded-2xl p-6" style={{ background: 'rgba(255,255,255,.03)', border: '1px solid rgba(255,255,255,.08)' }}><h2 className="text-xl font-bold">Systems</h2><div className="mt-4 space-y-3">{['Missed-call recovery · Healthy','Lead engine · Healthy','Construction collections · Ready','Grant finder · Optional add-on'].map(item => <p key={item} className="rounded-xl p-3" style={{ background: 'rgba(255,255,255,.04)' }}>{item}</p>)}</div></article></section>
-    <p className="text-xs mt-6" style={{ color: '#64748B' }}>This prototype uses sample data. Live customer accounts are isolated by tenant in Supabase.</p></div></main>
+  return (
+    <div className={`${page.page} ${fontVars} ${s.screen}`}>
+      <a className={page.skip} href="#main">Skip to content</a>
+      <header className={page.top}>
+        <div className={`${page.wrap} ${page.topRow}`}>
+          <Link className={page.brand} href="/">Trade Fortress</Link>
+          <a className={page.topCall} href="tel:+16616830228">Call (661) 683-0228</a>
+        </div>
+      </header>
+      <main id="main" className={`${page.wrap} ${s.main}`}>
+        <h1>You’re the customer. Text back.</h1>
+        <p className={s.intro}>
+          The contractor just missed your call. Four short questions keep you talking, then a real
+          person takes over.
+        </p>
+        <IntakeDemo />
+        <section className={s.after}>
+          <div>
+            <h2>Where it stops</h2>
+            <ul>
+              <li>Four questions at most, then it goes quiet.</li>
+              <li>It never gives a price or books a time. Those wait for the owner.</li>
+              <li>Every text is written ahead of time, so it can’t make things up.</li>
+            </ul>
+          </div>
+          <p><a className={`${page.btn} ${page.dark}`} href={SCORECARD_URL}>Get my free Scorecard</a></p>
+        </section>
+      </main>
+    </div>
+  )
 }

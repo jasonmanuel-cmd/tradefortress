@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Product Demo',
-  description: 'Explore a sample Trade Fortress command center for a trade-service business.',
+  title: 'Try it: missed-call questions',
+  description: 'Text as the customer and watch the owner’s message slip fill in.',
   alternates: { canonical: '/demo' },
   robots: { index: false, follow: false },
 }

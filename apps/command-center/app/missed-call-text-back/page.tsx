@@ -1,28 +1,9 @@
-import localFont from 'next/font/local'
 import Link from 'next/link'
 import { getPlan } from '@/lib/plans'
 import { SCORECARD_URL as SCORECARD } from '@/lib/trials'
 import MissedCallDemo from './MissedCallDemo'
+import { fontVars } from './fonts'
 import s from './page.module.css'
-
-const body = localFont({
-  src: [
-    { path: './fonts/barlow-latin-400-normal.woff2', weight: '400' },
-    { path: './fonts/barlow-latin-600-normal.woff2', weight: '600' },
-  ],
-  variable: '--font-body',
-})
-const display = localFont({
-  src: [
-    { path: './fonts/barlow-condensed-latin-600-normal.woff2', weight: '600' },
-    { path: './fonts/barlow-condensed-latin-700-normal.woff2', weight: '700' },
-  ],
-  variable: '--font-headline',
-})
-const hand = localFont({
-  src: './fonts/covered-by-your-grace-latin-400-normal.woff2',
-  variable: '--font-hand',
-})
 
 const COAI = 'https://www.chaoticallyorganizedai.com'
 const TEL = 'tel:+16616830228'
@@ -63,7 +44,7 @@ const questions = [
 
 export default function MissedCallPage() {
   return (
-    <div className={`${s.page} ${body.variable} ${display.variable} ${hand.variable}`}>
+    <div className={`${s.page} ${fontVars}`}>
       <a className={s.skip} href="#main">Skip to content</a>
       <header className={s.top}>
         <div className={`${s.wrap} ${s.topRow}`}>
