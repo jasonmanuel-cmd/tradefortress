@@ -92,4 +92,5 @@ export type LeadLog = {
   timestamp: string
   updated_at: string | null
   texts?: LeadTexts | null
+  alerts?: { kind: 'urgent' | 'ready'; status: string; created_at: string }[]
 }

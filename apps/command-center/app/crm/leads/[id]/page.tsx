@@ -7,7 +7,7 @@ import type { LeadLog } from '@/lib/types'
 import { formatPhone, timeAgo } from '@/lib/utils'
 import { hasReceptionistDetails, receptionistDetails } from '@/lib/receptionist'
 import Navbar from '@/components/Navbar'
-import LeadReplies, { LeadThread, callLabel, hasReplies, smsLabel } from '@/components/LeadReplies'
+import LeadReplies, { LeadThread, alertLabel, callLabel, hasReplies, smsLabel } from '@/components/LeadReplies'
 
 const COLORS = {
   bg: '#050814', cyan: '#00E5FF', gold: '#FFD700',
@@ -168,6 +168,9 @@ export default function LeadDetailPage() {
             <div><span style={{ color: COLORS.muted }}>Call:</span> <span style={{ color: COLORS.text }}>{callLabel(lead.call_status)}</span></div>
             <div><span style={{ color: COLORS.muted }}>Text:</span> <span style={{ color: COLORS.text }}>{smsLabel(lead.sms_sent_status)}</span></div>
             <div><span style={{ color: COLORS.muted }}>Received:</span> <span style={{ color: COLORS.text }}>{new Date(lead.timestamp).toLocaleString()}</span></div>
+            {(lead.alerts ?? []).map((a) => (
+              <div key={a.kind}><span style={{ color: COLORS.muted }}>{a.kind === 'urgent' ? 'Urgent alert:' : 'Ready alert:'}</span> <span style={{ color: COLORS.text }}>{alertLabel(a.status)}{a.status === 'sent' && `, ${new Date(a.created_at).toLocaleString()}`}</span></div>
+            ))}
             {lead.called_back_at && <div><span style={{ color: COLORS.muted }}>Called Back:</span> <span style={{ color: COLORS.green }}>{new Date(lead.called_back_at).toLocaleString()}</span></div>}
           </div>
         </div>

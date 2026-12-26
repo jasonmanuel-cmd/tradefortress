@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse, after } from 'next/server'
+import { alertOwnerLater } from '@/lib/alert-later'
 import { getPool } from '@/lib/db'
 import { requireDb } from '@/lib/db-admin'
 import { RECEPTIONIST_FALLBACK_GREETING, receptionistMode, type receptionistDetails } from '@/lib/receptionist'
+import { callFacts } from '@/lib/owner-alerts'
 import { SignalWireReceptionist, postgresSignalWireStore } from '@/lib/signalwire-receptionist'
 import { signalwireThread } from '@/lib/signalwire-thread'
 import { handleReply } from '@/lib/text-replies'
@@ -68,6 +70,7 @@ export async function POST(req: NextRequest) {
   const send = signalwireCredentials() ? sendSignalWireSms : null
   const service = new SignalWireReceptionist(postgresSignalWireStore(pool), send, {
     thread: signalwireThread,
+    alert: (call, kind) => alertOwnerLater({ clientId: call.client_id, lead: { eventId: `signalwire:${call.call_id}` }, kind, facts: callFacts(call.details) }),
     later: async (job) => {
       after(() => job().catch((err) => console.error('SignalWire text failed:', err instanceof Error ? err.message : 'unknown error')))
     },

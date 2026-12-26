@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { cleanMultiline, oneOf } from '@/lib/validation'
 import { RECEPTIONIST_MODES } from '@/lib/receptionist'
+import { emailConfigured } from '@/lib/email'
 import { getAuthUser } from '@/lib/session'
 import { requireDb } from '@/lib/db-admin'
 
@@ -30,6 +31,7 @@ export async function GET() {
 
   return NextResponse.json({
     client: clientRes.data ?? null,
+    email_ready: emailConfigured(),
     telephony: configRes.data ?? null,
     template: templateRes.data ?? null,
   })
@@ -46,7 +48,9 @@ export async function PUT(req: NextRequest) {
 
   const hasSms = Object.prototype.hasOwnProperty.call(body, 'sms_body')
   const hasMode = Object.prototype.hasOwnProperty.call(body, 'receptionist_mode')
-  if (!hasSms && !hasMode) return NextResponse.json({ error: 'Nothing to update.' }, { status: 400 })
+  const hasAlerts = Object.prototype.hasOwnProperty.call(body, 'lead_alerts')
+  if (hasAlerts && typeof body.lead_alerts !== 'boolean') return NextResponse.json({ error: 'Invalid alert setting.' }, { status: 422 })
+  if (!hasSms && !hasMode && !hasAlerts) return NextResponse.json({ error: 'Nothing to update.' }, { status: 400 })
   const sms_body = cleanMultiline(body.sms_body, 1000)
   if (hasSms && !sms_body) return NextResponse.json({ error: 'Write a message before saving.' }, { status: 422 })
   if (hasSms && !/stop/i.test(sms_body)) {
@@ -75,6 +79,11 @@ export async function PUT(req: NextRequest) {
       .eq('client_id', user.id).eq('is_active', true).select('id')
     if (result.error) return NextResponse.json({ error: 'Could not save the receptionist setting.' }, { status: 500 })
     if (!result.data?.length) return NextResponse.json({ error: 'No active tracking number is configured for this business.' }, { status: 422 })
+  }
+
+  if (hasAlerts) {
+    const { error } = await admin.from('clients').update({ lead_alerts: body.lead_alerts }).eq('id', user.id)
+    if (error) return NextResponse.json({ error: 'Could not save the alert setting.' }, { status: 500 })
   }
 
   if (hasSms) {

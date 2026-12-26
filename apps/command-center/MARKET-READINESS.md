@@ -71,6 +71,9 @@ webhook of the company it was bought from. Also tested with simulated events onl
 Customer replies are saved to the lead (`text_conversations`, `text_messages`). The four follow-up questions are built and
 **off for every number** until the carrier campaign covers them and an admin turns them on. Simulated texts only.
 
+Owners are emailed when a lead is urgent or ready to call back: once per lead and reason, at most 40 a day per business, with
+an off switch in Settings (`lib/owner-alerts.ts`). Nothing is sent until Resend is connected. Simulated emails only.
+
 ## 2. Launch blockers that require credentials or a human
 
 These cannot be completed from code alone. Each one is a **blocker** for charging money.

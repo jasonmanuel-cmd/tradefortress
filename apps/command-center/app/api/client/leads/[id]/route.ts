@@ -27,8 +27,11 @@ export async function GET(
     return NextResponse.json({ error: 'Lead not found' }, { status: 404 })
   }
 
-  const texts = await textsForLead(getAdmin(), user.id, id)
-  return NextResponse.json({ lead: { ...lead, texts } })
+  const [texts, alerts] = await Promise.all([
+    textsForLead(getAdmin(), user.id, id),
+    getAdmin().from('owner_alerts').select('kind, status, created_at').eq('lead_id', id).eq('client_id', user.id).order('created_at'),
+  ])
+  return NextResponse.json({ lead: { ...lead, texts, alerts: alerts.data ?? [] } })
 }
 
 function getAdmin() {

@@ -40,6 +40,14 @@ const CALLS: Record<string, string> = {
   ai_unanswered: 'AI took the call',
   ai_failed: 'AI had a problem',
 }
+const ALERTS: Record<string, string> = {
+  sent: 'Emailed you',
+  sending: 'Email not confirmed',
+  failed: 'Email failed',
+  not_configured: 'Not sent: email is not connected',
+  skipped_limit: 'Not sent: daily limit',
+}
+export const alertLabel = (status: string) => ALERTS[status] ?? status
 export const callLabel = (status: string) => CALLS[status] ?? status.replace(/[_-]/g, ' ')
 export const smsLabel = (status: string) => SMS[status] ?? status
 
